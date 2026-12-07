@@ -24,7 +24,19 @@ export SHOTS_DIR="$ARTIFACTS"
 # --- roles de prueba: sin permisos (e2e_basic) y solo branches:read (e2e_viewer)
 docker exec -i supabase_db_daiku-db psql -U postgres -q <<'SQL'
 insert into public.roles (name) values ('e2e_basic'), ('e2e_viewer') on conflict do nothing;
-insert into public.role_permissions (role, module, action) values ('e2e_viewer', 'branches', 'read') on conflict do nothing;
+insert into public.role_permissions (role, module, action) values
+  ('e2e_viewer', 'branches', 'read'),
+  ('e2e_viewer', 'clients', 'read')
+on conflict do nothing;
+-- Clientes que dejó una corrida anterior (el borrado en cascada se lleva contactos, domicilios y comentarios).
+delete from public.clients where name like 'E2E %';
+-- 120 clientes para recorrer varias páginas del scroll infinito (50 por página) y uno con acentos para la búsqueda.
+insert into public.clients (kind, name)
+  select 'individual', 'E2E Masivo ' || lpad(i::text, 3, '0') from generate_series(1, 120) as i;
+insert into public.clients (kind, name) values ('company', 'E2E Ñandú Árbol');
+-- Un contacto para probar la búsqueda por teléfono y correo (el search_text lo mantiene un trigger).
+insert into public.client_contacts (client_id, name, phone, email)
+  select id, 'Contacto E2E', '55 7777 1234', 'nandu.contacto@e2e.test' from public.clients where name = 'E2E Ñandú Árbol';
 SQL
 
 H=(-H "apikey: $SECRET_KEY" -H "Authorization: Bearer $SECRET_KEY" -H 'Content-Type: application/json')
@@ -54,9 +66,16 @@ SQL
 
 # --- servidor de desarrollo (se apaga al terminar)
 cd "$ROOT"
-"$ROOT/node_modules/.bin/vite" --port "$PORT" --strictPort >"$ARTIFACTS/vite.log" 2>&1 &
+# E2E_PREVIEW=1 prueba el build de producción (requiere `pnpm build` antes) en vez del servidor de desarrollo.
+if [ "${E2E_PREVIEW:-}" = "1" ]; then VITE_CMD=preview; else VITE_CMD=dev; fi
+"$ROOT/node_modules/.bin/vite" "$VITE_CMD" --port "$PORT" --strictPort >"$ARTIFACTS/vite.log" 2>&1 &
 VITE_PID=$!
-trap 'kill "$VITE_PID" 2>/dev/null || true' EXIT
+# Al terminar apaga vite y borra los clientes de prueba, para no dejar basura en la BD local.
+cleanup() {
+  kill "$VITE_PID" 2>/dev/null || true
+  docker exec supabase_db_daiku-db psql -U postgres -q -c "delete from public.clients where name like 'E2E %'" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
 for _ in $(seq 1 60); do curl -s -o /dev/null "http://localhost:$PORT" && break; sleep 0.5; done
 
-node "$ROOT/e2e/auth.e2e.mjs"
+node "$ROOT/e2e/${E2E_SCRIPT:-auth.e2e.mjs}"
