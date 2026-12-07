@@ -1,18 +1,23 @@
-import { Button, FieldError, Form, Input, Label, Spinner, TextField } from '@heroui/react'
+import { Description, Drawer, FieldError, Form, Input, Label, TextField } from '@heroui/react'
 import { useState, type SyntheticEvent } from 'react'
 import { FormMessage } from '../../../../shared/components/FormMessage'
-import { useAddAddressMutation } from '../../application/clientsAPI'
-import { parseAddressForm } from '../../domain/client'
+import { useAddAddressMutation, useUpdateAddressMutation } from '../../application/clientsAPI'
+import { parseAddressForm, type ClientAddress } from '../../domain/client'
+import { DrawerFormActions } from '../components/DrawerFormActions'
 
 interface AddressFormProps {
   clientId: string
+  /** Con un domicilio el formulario lo edita; sin él crea uno nuevo. */
+  address?: ClientAddress | null
   onSaved: () => void
   onCancel: () => void
 }
 
-export function AddressForm({ clientId, onSaved, onCancel }: AddressFormProps) {
-  const [addAddress, { isLoading }] = useAddAddressMutation()
-  const [fieldErrors, setFieldErrors] = useState<{ street?: string }>({})
+export function AddressForm({ clientId, address, onSaved, onCancel }: AddressFormProps) {
+  const [addAddress, addState] = useAddAddressMutation()
+  const [updateAddress, updateState] = useUpdateAddressMutation()
+  const isLoading = addState.isLoading || updateState.isLoading
+  const [fieldErrors, setFieldErrors] = useState<{ street?: string; mapsUrl?: string }>({})
   const [error, setError] = useState<string | null>(null)
 
   const onSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
@@ -27,6 +32,7 @@ export function AddressForm({ clientId, onSaved, onCancel }: AddressFormProps) {
       state: text('state'),
       postalCode: text('postalCode'),
       reference: text('reference'),
+      mapsUrl: text('mapsUrl'),
     })
     if (!parsed.ok) {
       setFieldErrors(parsed.errors)
@@ -34,56 +40,56 @@ export function AddressForm({ clientId, onSaved, onCancel }: AddressFormProps) {
     }
     setFieldErrors({})
     setError(null)
-    const result = await addAddress({ clientId, input: parsed.value })
+    const result = address
+      ? await updateAddress({ clientId, addressId: address.id, input: parsed.value })
+      : await addAddress({ clientId, input: parsed.value })
     if (result.error) setError(result.error.message ?? 'No se pudo guardar el domicilio.')
     else onSaved()
   }
 
   return (
-    <Form className="flex flex-col gap-4" validationErrors={fieldErrors} onSubmit={onSubmit}>
-      <TextField name="label">
-        <Label>Etiqueta</Label>
-        <Input placeholder="Principal, Obra, Oficina…" />
-      </TextField>
-      <TextField isRequired autoFocus name="street">
-        <Label>Calle y número</Label>
-        <Input />
-        <FieldError />
-      </TextField>
-      <TextField name="neighborhood">
-        <Label>Colonia</Label>
-        <Input />
-      </TextField>
-      <div className="grid grid-cols-2 gap-4">
-        <TextField name="city">
-          <Label>Ciudad</Label>
+    <Form className="mt-4 flex min-h-0 flex-1 flex-col" validationErrors={fieldErrors} onSubmit={onSubmit}>
+      <Drawer.Body className="flex flex-col gap-4">
+        <TextField defaultValue={address?.label} name="label">
+          <Label>Etiqueta</Label>
+          <Input placeholder="Principal, Obra, Oficina…" />
+        </TextField>
+        <TextField isRequired autoFocus defaultValue={address?.street} name="street">
+          <Label>Calle y número</Label>
+          <Input />
+          <FieldError />
+        </TextField>
+        <TextField defaultValue={address?.neighborhood ?? ''} name="neighborhood">
+          <Label>Colonia</Label>
           <Input />
         </TextField>
-        <TextField name="state">
-          <Label>Estado</Label>
-          <Input />
+        <div className="grid grid-cols-2 gap-4">
+          <TextField defaultValue={address?.city ?? ''} name="city">
+            <Label>Ciudad</Label>
+            <Input />
+          </TextField>
+          <TextField defaultValue={address?.state ?? ''} name="state">
+            <Label>Estado</Label>
+            <Input />
+          </TextField>
+        </div>
+        <TextField defaultValue={address?.postalCode ?? ''} name="postalCode">
+          <Label>Código postal</Label>
+          <Input inputMode="numeric" />
         </TextField>
-      </div>
-      <TextField name="postalCode">
-        <Label>Código postal</Label>
-        <Input inputMode="numeric" />
-      </TextField>
-      <TextField name="reference">
-        <Label>Referencias</Label>
-        <Input placeholder="Nivel, acceso, horario permitido…" />
-      </TextField>
-      {error && <FormMessage message={error} status="danger" />}
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onPress={onCancel}>Cancelar</Button>
-        <Button isPending={isLoading} type="submit">
-          {({ isPending }) => (
-            <>
-              {isPending ? <Spinner color="current" size="sm" /> : null}
-              Guardar
-            </>
-          )}
-        </Button>
-      </div>
+        <TextField defaultValue={address?.reference ?? ''} name="reference">
+          <Label>Referencias</Label>
+          <Input placeholder="Nivel, acceso, horario permitido…" />
+        </TextField>
+        <TextField defaultValue={address?.mapsUrl ?? ''} name="mapsUrl">
+          <Label>Ubicación en Google Maps</Label>
+          <Input inputMode="url" placeholder="https://maps.app.goo.gl/…" />
+          <Description>En Maps usa «Compartir» y pega el enlace. Déjalo vacío para quitarla.</Description>
+          <FieldError />
+        </TextField>
+        {error && <FormMessage message={error} status="danger" />}
+      </Drawer.Body>
+      <DrawerFormActions isPending={isLoading} onCancel={onCancel} />
     </Form>
   )
 }

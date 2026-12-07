@@ -5,7 +5,7 @@ import { QueryState } from '../../../../shared/components/QueryState'
 import { useInfiniteScroll } from '../../../../shared/hooks/useInfiniteScroll'
 import { ClientsTable } from '../components/ClientsTable'
 import { useClientsList } from '../hooks/useClientsList'
-import { NewClientModal } from '../modals/NewClientModal'
+import { NewClientDrawer } from '../drawers/NewClientDrawer'
 
 /**
  * Listado con búsqueda en la BD y scroll infinito. Búsqueda y filtro viven en la URL (`?q=`, `?archivados=1`)
@@ -69,7 +69,7 @@ export function ClientsList() {
         </>
       )}
 
-      <NewClientModal
+      <NewClientDrawer
         isOpen={newModal.isOpen}
         onCreated={(clientId) => void navigate(`/ventas/clientes/${clientId}`)}
         onOpenChange={newModal.setOpen}

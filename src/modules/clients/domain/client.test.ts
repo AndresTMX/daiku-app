@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   clientsListPath,
+  isMapsUrl,
   parseAddressForm,
   parseClientForm,
   parseClientTab,
@@ -20,12 +21,16 @@ describe('parseClientForm', () => {
 })
 
 describe('parseContactForm', () => {
-  const base = { name: 'Ana', phone: '', email: '', roles: [], isPrimary: false }
+  const base = { name: 'Ana', phone: '', email: '', roles: [], relationship: '', isPrimary: false }
   it('vacíos pasan a null y los roles desconocidos se descartan', () => {
     expect(parseContactForm({ ...base, phone: ' 555 ', roles: ['pays', 'boss'] })).toEqual({
       ok: true,
-      value: { name: 'Ana', phone: '555', email: null, roles: ['pays'], isPrimary: false },
+      value: { name: 'Ana', phone: '555', email: null, roles: ['pays'], relationship: null, isPrimary: false },
     })
+  })
+  it('la relación con el cliente pasa tal cual y vacía es null', () => {
+    const r = parseContactForm({ ...base, relationship: 'spouse' })
+    expect(r.ok && r.value.relationship).toBe('spouse')
   })
   it('rechaza correo inválido y nombre vacío', () => {
     const r = parseContactForm({ ...base, name: ' ', email: 'no-es-correo' })
@@ -33,14 +38,48 @@ describe('parseContactForm', () => {
   })
 })
 
+describe('isMapsUrl', () => {
+  it.each([
+    'https://maps.app.goo.gl/AbC123',
+    'https://goo.gl/maps/xyz',
+    'https://www.google.com/maps/place/Calle+Falsa+123',
+    'https://google.com.mx/maps?q=19.43,-99.13',
+    'https://maps.google.com/?q=x',
+    'HTTPS://WWW.GOOGLE.COM/MAPS/place/x',
+  ])('acepta %s', (url) => expect(isMapsUrl(url)).toBe(true))
+
+  it.each([
+    'http://www.google.com/maps/place/x',
+    'https://evil.example/maps/x',
+    'https://google.com.evil.example/maps/x',
+    'https://maps.google.com.evil.example/',
+    'https://google.com@evil.example/maps',
+    'https://www.google.com/maps/place/Foo Bar',
+    'javascript:alert(1)',
+    'https://www.google.com/search?q=maps',
+    '',
+  ])('rechaza %s', (url) => expect(isMapsUrl(url)).toBe(false))
+
+  it('rechaza un enlace de más de 2048 caracteres', () => {
+    expect(isMapsUrl(`https://www.google.com/maps/${'a'.repeat(2048)}`)).toBe(false)
+  })
+})
+
 describe('parseAddressForm', () => {
-  const base = { label: '', street: 'Calle 1', neighborhood: '', city: '', state: '', postalCode: '', reference: '' }
+  const base = { label: '', street: 'Calle 1', neighborhood: '', city: '', state: '', postalCode: '', reference: '', mapsUrl: '' }
   it('la etiqueta vacía pasa a «Principal» y los campos vacíos a null', () => {
     const r = parseAddressForm(base)
-    expect(r.ok && r.value).toMatchObject({ label: 'Principal', street: 'Calle 1', city: null })
+    expect(r.ok && r.value).toMatchObject({ label: 'Principal', street: 'Calle 1', city: null, mapsUrl: null })
   })
   it('exige calle', () => {
     expect(parseAddressForm({ ...base, street: '  ' })).toEqual({ ok: false, errors: { street: expect.any(String) } })
+  })
+  it('guarda el enlace de Maps recortado', () => {
+    const r = parseAddressForm({ ...base, mapsUrl: '  https://maps.app.goo.gl/AbC123 ' })
+    expect(r.ok && r.value.mapsUrl).toBe('https://maps.app.goo.gl/AbC123')
+  })
+  it('rechaza un enlace que no es de Google Maps', () => {
+    expect(parseAddressForm({ ...base, mapsUrl: 'https://evil.example/maps' })).toEqual({ ok: false, errors: { mapsUrl: expect.any(String) } })
   })
 })
 

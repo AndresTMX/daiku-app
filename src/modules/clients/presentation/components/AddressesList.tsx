@@ -1,13 +1,14 @@
 import { Button, Chip } from '@heroui/react'
-import type { ClientAddress } from '../../domain/client'
+import { isMapsUrl, type ClientAddress } from '../../domain/client'
 
 interface AddressesListProps {
   addresses: ClientAddress[]
-  /** Sin esto la lista es de solo lectura (sin permiso `clients:manage`). */
+  /** Sin estas acciones la lista es de solo lectura (sin permiso `clients:manage`). */
+  onEdit?: (address: ClientAddress) => void
   onToggleActive?: (address: ClientAddress) => void
 }
 
-export function AddressesList({ addresses, onToggleActive }: AddressesListProps) {
+export function AddressesList({ addresses, onEdit, onToggleActive }: AddressesListProps) {
   if (addresses.length === 0) return <p className="text-muted">Este cliente aún no tiene domicilios.</p>
   return (
     <ul className="flex flex-col gap-3">
@@ -26,11 +27,31 @@ export function AddressesList({ addresses, onToggleActive }: AddressesListProps)
               <p className="text-sm">{address.street}</p>
               {area && <p className="text-sm text-muted">{area}</p>}
               {address.reference && <p className="text-sm text-muted">Referencia: {address.reference}</p>}
+              {/* La BD ya solo acepta enlaces de Google Maps; se vuelve a comprobar antes de pintarlo como <a>. */}
+              {address.mapsUrl && isMapsUrl(address.mapsUrl) && (
+                <a
+                  className="w-fit text-sm text-accent underline-offset-2 hover:underline"
+                  href={address.mapsUrl}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  Ver en Google Maps ↗
+                </a>
+              )}
             </div>
-            {onToggleActive && (
-              <Button size="sm" variant="ghost" onPress={() => onToggleActive(address)}>
-                {address.active ? 'Archivar' : 'Reactivar'}
-              </Button>
+            {(onEdit || onToggleActive) && (
+              <div className="flex gap-2">
+                {onEdit && address.active && (
+                  <Button size="sm" variant="secondary" onPress={() => onEdit(address)}>
+                    Editar
+                  </Button>
+                )}
+                {onToggleActive && (
+                  <Button size="sm" variant="ghost" onPress={() => onToggleActive(address)}>
+                    {address.active ? 'Archivar' : 'Reactivar'}
+                  </Button>
+                )}
+              </div>
             )}
           </li>
         )

@@ -2,6 +2,7 @@ import type { PostgrestError } from '@supabase/supabase-js'
 import type { ApiError } from '../../../core/store/api'
 import { supabase } from '../../../core/supabase/client'
 import {
+  CLIENT_OPTIONS_LIMIT,
   CLIENTS_PAGE_SIZE,
   isClientKind,
   toClientsPage,
@@ -15,6 +16,7 @@ import {
   type ClientContact,
   type CommentCategory,
   type ContactInput,
+  type ContactRelationship,
 } from '../domain/client'
 
 type Result<T> = { data: T } | { error: ApiError }
@@ -27,8 +29,8 @@ const fail = (error: PostgrestError): { error: ApiError } => ({
 })
 
 const CLIENT_COLUMNS = 'id, kind, name, active, created_at'
-const CONTACT_COLUMNS = 'id, client_id, name, phone, email, roles, is_primary, active'
-const ADDRESS_COLUMNS = 'id, client_id, label, street, neighborhood, city, state, postal_code, reference, active'
+const CONTACT_COLUMNS = 'id, client_id, name, phone, email, roles, relationship, is_primary, active'
+const ADDRESS_COLUMNS = 'id, client_id, label, street, neighborhood, city, state, postal_code, reference, maps_url, active'
 
 interface ClientRow {
   id: string
@@ -66,6 +68,18 @@ export async function searchClients(args: {
   if (error) return fail(error)
   const total = args.cursor === null ? Number(data[0]?.total ?? 0) : null
   return { data: toClientsPage(data.map(toClient), CLIENTS_PAGE_SIZE, total) }
+}
+
+/** Pocas coincidencias para un selector con búsqueda: sin total ni cursor, solo activos. */
+export async function searchClientOptions(search: string): Promise<Result<Client[]>> {
+  const { data, error } = await supabase.rpc('search_clients', {
+    p_search: search.trim() || undefined,
+    p_include_inactive: false,
+    p_limit: CLIENT_OPTIONS_LIMIT,
+    p_with_total: false,
+  })
+  if (error) return fail(error)
+  return { data: data.slice(0, CLIENT_OPTIONS_LIMIT).map(toClient) }
 }
 
 export async function getClient(id: string): Promise<Result<Client>> {
@@ -109,6 +123,7 @@ export async function listContacts(clientId: string): Promise<Result<ClientConta
       phone: row.phone,
       email: row.email,
       roles: row.roles.filter(isContactRole),
+      relationship: row.relationship,
       isPrimary: row.is_primary,
       active: row.active,
     })),
@@ -123,7 +138,33 @@ export async function addContact(clientId: string, input: ContactInput): Promise
     p_email: input.email ?? undefined,
     p_roles: input.roles,
     p_primary: input.isPrimary,
+    p_relationship: input.relationship ?? undefined,
   })
+  if (error) return fail(error)
+  return { data }
+}
+
+/**
+ * Edita un contacto (columnas con GRANT). `is_primary` no se toca aquí: cambia solo con `set_primary_client_contact`,
+ * que mantiene un único principal. Sin permiso el UPDATE afecta 0 filas, por eso se pide la fila de vuelta.
+ */
+export async function updateContact(contactId: string, input: ContactInput): Promise<Result<null>> {
+  const { data, error } = await supabase
+    .from('client_contacts')
+    .update({ name: input.name, phone: input.phone, email: input.email, roles: input.roles, relationship: input.relationship })
+    .eq('id', contactId)
+    .select('id')
+  if (error) return fail(error)
+  if (data.length === 0) return { error: { message: 'No tienes permiso para editar este contacto, o ya no existe.', code: 'no_rows' } }
+  return { data: null }
+}
+
+export async function listContactRelationships(): Promise<Result<ContactRelationship[]>> {
+  const { data, error } = await supabase
+    .from('client_contact_relationships')
+    .select('code, name')
+    .eq('active', true)
+    .order('sort_order')
   if (error) return fail(error)
   return { data }
 }
@@ -148,9 +189,31 @@ export async function listAddresses(clientId: string): Promise<Result<ClientAddr
       state: row.state,
       postalCode: row.postal_code,
       reference: row.reference,
+      mapsUrl: row.maps_url,
       active: row.active,
     })),
   }
+}
+
+/** Edita un domicilio (columnas con GRANT; sin permiso el UPDATE afecta 0 filas, por eso se pide la fila de vuelta). */
+export async function updateAddress(addressId: string, input: AddressInput): Promise<Result<null>> {
+  const { data, error } = await supabase
+    .from('client_addresses')
+    .update({
+      label: input.label,
+      street: input.street,
+      neighborhood: input.neighborhood,
+      city: input.city,
+      state: input.state,
+      postal_code: input.postalCode,
+      reference: input.reference,
+      maps_url: input.mapsUrl,
+    })
+    .eq('id', addressId)
+    .select('id')
+  if (error) return fail(error)
+  if (data.length === 0) return { error: { message: 'No tienes permiso para editar este domicilio, o ya no existe.', code: 'no_rows' } }
+  return { data: null }
 }
 
 export async function addAddress(clientId: string, input: AddressInput): Promise<Result<string>> {
@@ -163,6 +226,7 @@ export async function addAddress(clientId: string, input: AddressInput): Promise
     p_state: input.state ?? undefined,
     p_postal_code: input.postalCode ?? undefined,
     p_reference: input.reference ?? undefined,
+    p_maps_url: input.mapsUrl ?? undefined,
   })
   if (error) return fail(error)
   return { data }
@@ -181,12 +245,19 @@ export async function listCommentCategories(): Promise<Result<CommentCategory[]>
 export async function listComments(clientId: string): Promise<Result<ClientComment[]>> {
   const { data, error } = await supabase
     .from('client_comments')
-    .select('id, client_id, category, body, created_at')
+    .select('id, client_id, category, body, created_by, created_at')
     .eq('client_id', clientId)
     .order('created_at', { ascending: false })
   if (error) return fail(error)
   return {
-    data: data.map((row) => ({ id: row.id, clientId: row.client_id, category: row.category, body: row.body, createdAt: row.created_at })),
+    data: data.map((row) => ({
+      id: row.id,
+      clientId: row.client_id,
+      category: row.category,
+      body: row.body,
+      createdBy: row.created_by,
+      createdAt: row.created_at,
+    })),
   }
 }
 

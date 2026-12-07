@@ -25,7 +25,7 @@ export const ClientsTable = memo(function ClientsTable({ clients, emptyMessage }
             {clients.map((client) => (
               <Table.Row key={client.id} id={client.id}>
                 <Table.Cell>
-                  <Link className="font-medium underline-offset-2 hover:underline" state={{ list: search }} to={`${CLIENTS_PATH}/${client.id}`}>
+                  <Link className="font-medium text-accent underline-offset-2 hover:underline" state={{ list: search }} to={`${CLIENTS_PATH}/${client.id}`}>
                     {client.name}
                   </Link>
                 </Table.Cell>
