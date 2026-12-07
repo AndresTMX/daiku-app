@@ -1,15 +1,15 @@
 import { NewClientForm } from '../containers/NewClientForm'
-import { FormModal } from './FormModal'
+import { FormDrawer } from './FormDrawer'
 
-interface NewClientModalProps {
+interface NewClientDrawerProps {
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
   onCreated: (clientId: string) => void
 }
 
-export function NewClientModal({ isOpen, onOpenChange, onCreated }: NewClientModalProps) {
+export function NewClientDrawer({ isOpen, onOpenChange, onCreated }: NewClientDrawerProps) {
   return (
-    <FormModal isOpen={isOpen} title="Nuevo cliente" onOpenChange={onOpenChange}>
+    <FormDrawer isOpen={isOpen} title="Nuevo cliente" onOpenChange={onOpenChange}>
       <NewClientForm
         onCancel={() => onOpenChange(false)}
         onSaved={(clientId) => {
@@ -17,6 +17,6 @@ export function NewClientModal({ isOpen, onOpenChange, onCreated }: NewClientMod
           onCreated(clientId)
         }}
       />
-    </FormModal>
+    </FormDrawer>
   )
 }

@@ -53,12 +53,13 @@ export function ClientDetail({ clientId }: { clientId: string }) {
         {activeState.error && <FormMessage message={activeState.error.message ?? 'No se pudo completar la acción.'} status="danger" />}
       </header>
 
-      <Tabs selectedKey={tab} onSelectionChange={onTabChange}>
+      <Tabs align="start" selectedKey={tab} variant="secondary" onSelectionChange={onTabChange}>
         <Tabs.ListContainer>
-          <Tabs.List aria-label="Secciones del cliente">
-            <Tabs.Tab id="contacts">Contactos<Tabs.Indicator /></Tabs.Tab>
-            <Tabs.Tab id="addresses">Domicilios<Tabs.Indicator /></Tabs.Tab>
-            <Tabs.Tab id="comments">Comentarios<Tabs.Indicator /></Tabs.Tab>
+          {/* `min-w-0` y `w-auto` anulan el ancho completo por defecto: cada pestaña mide lo que su texto. */}
+          <Tabs.List aria-label="Secciones del cliente" className="min-w-0">
+            <Tabs.Tab className="w-auto" id="contacts">Contactos<Tabs.Indicator /></Tabs.Tab>
+            <Tabs.Tab className="w-auto" id="addresses">Domicilios<Tabs.Indicator /></Tabs.Tab>
+            <Tabs.Tab className="w-auto" id="comments">Comentarios<Tabs.Indicator /></Tabs.Tab>
           </Tabs.List>
         </Tabs.ListContainer>
         <Tabs.Panel className="pt-4" id="contacts"><ContactsPanel clientId={client.id} /></Tabs.Panel>

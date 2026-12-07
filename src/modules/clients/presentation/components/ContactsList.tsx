@@ -1,17 +1,21 @@
 import { Button, Chip } from '@heroui/react'
-import { CONTACT_ROLE_LABELS, type ClientContact } from '../../domain/client'
+import { CONTACT_ROLE_LABELS, type ClientContact, type ContactRelationship } from '../../domain/client'
 
 interface ContactsListProps {
   contacts: ClientContact[]
+  /** Catálogo para mostrar el nombre de la relación; si falta un código se muestra tal cual. */
+  relationships: ContactRelationship[]
   /** Sin esto la lista es de solo lectura (sin permiso `clients:manage`). */
   actions?: {
+    onEdit: (contact: ClientContact) => void
     onSetPrimary: (contact: ClientContact) => void
     onToggleActive: (contact: ClientContact) => void
   }
 }
 
-export function ContactsList({ contacts, actions }: ContactsListProps) {
+export function ContactsList({ contacts, relationships, actions }: ContactsListProps) {
   if (contacts.length === 0) return <p className="text-muted">Este cliente aún no tiene contactos.</p>
+  const relationshipName = (code: string) => relationships.find((item) => item.code === code)?.name ?? code
   return (
     <ul className="flex flex-col gap-3">
       {contacts.map((contact) => (
@@ -22,6 +26,11 @@ export function ContactsList({ contacts, actions }: ContactsListProps) {
           <div className="flex flex-col gap-1">
             <p className="flex flex-wrap items-center gap-2 font-medium">
               {contact.name}
+              {contact.relationship && (
+                <span className="text-sm font-normal text-muted" data-testid="contact-relationship">
+                  {relationshipName(contact.relationship)}
+                </span>
+              )}
               {contact.isPrimary && <Chip color="accent" size="sm" variant="soft">Principal</Chip>}
               {!contact.active && <Chip size="sm" variant="soft">Archivado</Chip>}
             </p>
@@ -35,7 +44,12 @@ export function ContactsList({ contacts, actions }: ContactsListProps) {
             )}
           </div>
           {actions && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {contact.active && (
+                <Button size="sm" variant="secondary" onPress={() => actions.onEdit(contact)}>
+                  Editar
+                </Button>
+              )}
               {contact.active && !contact.isPrimary && (
                 <Button size="sm" variant="secondary" onPress={() => actions.onSetPrimary(contact)}>
                   Hacer principal

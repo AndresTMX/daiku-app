@@ -1,8 +1,9 @@
-import { Button, FieldError, Form, Input, Label, ListBox, Select, Spinner, TextField, type Key } from '@heroui/react'
+import { Drawer, FieldError, Form, Input, Label, ListBox, Select, TextField, type Key } from '@heroui/react'
 import { useState, type SyntheticEvent } from 'react'
 import { FormMessage } from '../../../../shared/components/FormMessage'
 import { useCreateClientMutation } from '../../application/clientsAPI'
 import { CLIENT_KINDS, CLIENT_KIND_LABELS, parseClientForm } from '../../domain/client'
+import { DrawerFormActions } from '../components/DrawerFormActions'
 
 interface NewClientFormProps {
   onSaved: (clientId: string) => void
@@ -32,41 +33,33 @@ export function NewClientForm({ onSaved, onCancel }: NewClientFormProps) {
   }
 
   return (
-    <Form className="flex flex-col gap-4" validationErrors={fieldErrors} onSubmit={onSubmit}>
-      <TextField isRequired autoFocus name="name">
-        <Label>Nombre o razón social</Label>
-        <Input />
-        <FieldError />
-      </TextField>
-      <Select isRequired name="kind" value={kind} onChange={setKind}>
-        <Label>Tipo de cliente</Label>
-        <Select.Trigger>
-          <Select.Value />
-          <Select.Indicator />
-        </Select.Trigger>
-        <Select.Popover>
-          <ListBox>
-            {CLIENT_KINDS.map((value) => (
-              <ListBox.Item key={value} id={value} textValue={CLIENT_KIND_LABELS[value]}>
-                {CLIENT_KIND_LABELS[value]}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            ))}
-          </ListBox>
-        </Select.Popover>
-      </Select>
-      {error && <FormMessage message={error} status="danger" />}
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onPress={onCancel}>Cancelar</Button>
-        <Button isPending={isLoading} type="submit">
-          {({ isPending }) => (
-            <>
-              {isPending ? <Spinner color="current" size="sm" /> : null}
-              Crear cliente
-            </>
-          )}
-        </Button>
-      </div>
+    <Form className="mt-4 flex min-h-0 flex-1 flex-col" validationErrors={fieldErrors} onSubmit={onSubmit}>
+      <Drawer.Body className="flex flex-col gap-4">
+        <TextField isRequired autoFocus name="name">
+          <Label>Nombre o razón social</Label>
+          <Input />
+          <FieldError />
+        </TextField>
+        <Select isRequired name="kind" value={kind} onChange={setKind}>
+          <Label>Tipo de cliente</Label>
+          <Select.Trigger>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {CLIENT_KINDS.map((value) => (
+                <ListBox.Item key={value} id={value} textValue={CLIENT_KIND_LABELS[value]}>
+                  {CLIENT_KIND_LABELS[value]}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              ))}
+            </ListBox>
+          </Select.Popover>
+        </Select>
+        {error && <FormMessage message={error} status="danger" />}
+      </Drawer.Body>
+      <DrawerFormActions isPending={isLoading} onCancel={onCancel} submitLabel="Crear cliente" />
     </Form>
   )
 }

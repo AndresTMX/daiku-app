@@ -32,8 +32,15 @@ export interface ClientContact {
   phone: string | null
   email: string | null
   roles: ContactRole[]
+  /** Código del catálogo `client_contact_relationships` (quién es para el cliente); distinto de `roles`. */
+  relationship: string | null
   isPrimary: boolean
   active: boolean
+}
+
+export interface ContactRelationship {
+  code: string
+  name: string
 }
 
 export interface ClientAddress {
@@ -46,6 +53,8 @@ export interface ClientAddress {
   state: string | null
   postalCode: string | null
   reference: string | null
+  /** Enlace de Google Maps; la BD solo acepta https de dominios de Maps. */
+  mapsUrl: string | null
   active: boolean
 }
 
@@ -59,6 +68,8 @@ export interface ClientComment {
   clientId: string
   category: string
   body: string
+  /** Quién lo escribió; `null` si esa cuenta ya no existe. El nombre sale del directorio de usuarios. */
+  createdBy: string | null
   createdAt: string
 }
 
@@ -67,6 +78,9 @@ export const isContactRole = (value: string): value is ContactRole => (CONTACT_R
 
 /** Tamaño de página del listado. La BD limita a 100; el scroll infinito pide la siguiente con el cursor. */
 export const CLIENTS_PAGE_SIZE = 50
+
+/** Máximo de coincidencias en un selector con búsqueda (`ClientPicker`). */
+export const CLIENT_OPTIONS_LIMIT = 8
 
 /** Posición del último cliente cargado: `(name, id)` es el orden estable del listado. */
 export interface ClientsCursor {
@@ -132,16 +146,26 @@ export interface ContactInput {
   phone: string | null
   email: string | null
   roles: ContactRole[]
+  relationship: string | null
   isPrimary: boolean
 }
 
 const EMAIL = /^[^@\s]+@[^@\s]+$/
+
+/**
+ * Misma regla que el CHECK de `client_addresses.maps_url`: solo https a Google Maps, sin espacios. Se valida aquí para
+ * avisar en el formulario; la barrera real es la BD (el enlace se pinta como `<a>`, así que no puede ser otro esquema).
+ */
+const MAPS_URL =
+  /^https:\/\/((www\.)?google\.[a-z]{2,3}(\.[a-z]{2})?\/maps|maps\.google\.[a-z]{2,3}(\.[a-z]{2})?|maps\.app\.goo\.gl|goo\.gl\/maps)([/?#].*)?$/i
+export const isMapsUrl = (value: string): boolean => value.length <= 2048 && !/\s/.test(value) && MAPS_URL.test(value)
 
 export function parseContactForm(input: {
   name: string
   phone: string
   email: string
   roles: string[]
+  relationship: string
   isPrimary: boolean
 }): FormResult<ContactInput, 'name' | 'email'> {
   const errors: Partial<Record<'name' | 'email', string>> = {}
@@ -152,7 +176,14 @@ export function parseContactForm(input: {
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   return {
     ok: true,
-    value: { name, phone: orNull(input.phone), email, roles: input.roles.filter(isContactRole), isPrimary: input.isPrimary },
+    value: {
+      name,
+      phone: orNull(input.phone),
+      email,
+      roles: input.roles.filter(isContactRole),
+      relationship: orNull(input.relationship),
+      isPrimary: input.isPrimary,
+    },
   }
 }
 
@@ -164,6 +195,7 @@ export interface AddressInput {
   state: string | null
   postalCode: string | null
   reference: string | null
+  mapsUrl: string | null
 }
 
 export function parseAddressForm(input: {
@@ -174,9 +206,14 @@ export function parseAddressForm(input: {
   state: string
   postalCode: string
   reference: string
-}): FormResult<AddressInput, 'street'> {
+  mapsUrl: string
+}): FormResult<AddressInput, 'street' | 'mapsUrl'> {
+  const errors: Partial<Record<'street' | 'mapsUrl', string>> = {}
   const street = clean(input.street)
-  if (!street) return { ok: false, errors: { street: 'Escribe la calle y el número.' } }
+  const mapsUrl = orNull(input.mapsUrl)
+  if (!street) errors.street = 'Escribe la calle y el número.'
+  if (mapsUrl && !isMapsUrl(mapsUrl)) errors.mapsUrl = 'Pega un enlace de Google Maps (https://maps.app.goo.gl/… o https://www.google.com/maps/…).'
+  if (Object.keys(errors).length > 0) return { ok: false, errors }
   return {
     ok: true,
     value: {
@@ -187,6 +224,7 @@ export function parseAddressForm(input: {
       state: orNull(input.state),
       postalCode: orNull(input.postalCode),
       reference: orNull(input.reference),
+      mapsUrl,
     },
   }
 }

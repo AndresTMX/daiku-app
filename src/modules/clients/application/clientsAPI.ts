@@ -9,6 +9,7 @@ import type {
   ClientsPage,
   CommentCategory,
   ContactInput,
+  ContactRelationship,
 } from '../domain/client'
 import { subscribeToClientChanges } from '../infrastructure/clientsRealtime'
 import * as service from '../infrastructure/clientsService'
@@ -47,6 +48,11 @@ export const clientsAPI = api.injectEndpoints({
         unsubscribe()
       },
     }),
+    /** Coincidencias para el selector con búsqueda (`ClientPicker`). */
+    clientOptions: build.query<Client[], string>({
+      queryFn: service.searchClientOptions,
+      providesTags: [{ type: 'Clients', id: 'LIST' }],
+    }),
     client: build.query<Client, string>({
       queryFn: service.getClient,
       providesTags: (_result, _error, id) => [{ type: 'Clients', id }],
@@ -68,6 +74,14 @@ export const clientsAPI = api.injectEndpoints({
       queryFn: ({ clientId, input }) => service.addContact(clientId, input),
       invalidatesTags: (_result, _error, { clientId }) => [{ type: 'ClientContacts', id: clientId }],
     }),
+    updateContact: build.mutation<null, { clientId: string; contactId: string; input: ContactInput }>({
+      queryFn: ({ contactId, input }) => service.updateContact(contactId, input),
+      invalidatesTags: (_result, _error, { clientId }) => [{ type: 'ClientContacts', id: clientId }],
+    }),
+    contactRelationships: build.query<ContactRelationship[], void>({
+      queryFn: service.listContactRelationships,
+      providesTags: ['ContactRelationships'],
+    }),
     setPrimaryContact: build.mutation<null, { clientId: string; contactId: string }>({
       queryFn: ({ contactId }) => service.setPrimaryContact(contactId),
       invalidatesTags: (_result, _error, { clientId }) => [{ type: 'ClientContacts', id: clientId }],
@@ -83,6 +97,10 @@ export const clientsAPI = api.injectEndpoints({
     }),
     addAddress: build.mutation<string, { clientId: string; input: AddressInput }>({
       queryFn: ({ clientId, input }) => service.addAddress(clientId, input),
+      invalidatesTags: (_result, _error, { clientId }) => [{ type: 'ClientAddresses', id: clientId }],
+    }),
+    updateAddress: build.mutation<null, { clientId: string; addressId: string; input: AddressInput }>({
+      queryFn: ({ addressId, input }) => service.updateAddress(addressId, input),
       invalidatesTags: (_result, _error, { clientId }) => [{ type: 'ClientAddresses', id: clientId }],
     }),
     setAddressActive: build.mutation<null, { clientId: string; addressId: string; active: boolean }>({
@@ -107,15 +125,19 @@ export const clientsAPI = api.injectEndpoints({
 
 export const {
   useClientsInfiniteQuery,
+  useClientOptionsQuery,
   useClientQuery,
   useCreateClientMutation,
   useSetClientActiveMutation,
   useContactsQuery,
   useAddContactMutation,
+  useUpdateContactMutation,
+  useContactRelationshipsQuery,
   useSetPrimaryContactMutation,
   useSetContactActiveMutation,
   useAddressesQuery,
   useAddAddressMutation,
+  useUpdateAddressMutation,
   useSetAddressActiveMutation,
   useCommentCategoriesQuery,
   useCommentsQuery,
