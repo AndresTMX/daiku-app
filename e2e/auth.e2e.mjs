@@ -171,6 +171,13 @@ const CLIENT = 'E2E Cliente Uno'
 await scenario(async (page) => {
   await login(page, creds.admin, '/ventas/clientes')
   check('Ventas > Clientes abre su pantalla', await visible(page.getByRole('heading', { name: 'Clientes', exact: true })))
+  const firstClient = page.getByRole('link', { name: /^E2E Masivo/ }).first()
+  await firstClient.waitFor({ timeout: 8000 })
+  const [linkColor, textColor] = await Promise.all([
+    firstClient.evaluate((el) => getComputedStyle(el).color),
+    page.locator('main').evaluate((el) => getComputedStyle(el).color),
+  ])
+  check('el nombre del cliente se ve como enlace (color distinto al del texto)', linkColor !== textColor, `${linkColor} vs ${textColor}`)
 
   await page.getByRole('button', { name: 'Nuevo cliente' }).click()
   const dialog = page.getByRole('dialog')
@@ -181,9 +188,26 @@ await scenario(async (page) => {
   await page.waitForURL(/\/ventas\/clientes\/[0-9a-f-]{36}/)
   check('al crear abre el detalle del cliente', await visible(page.getByRole('heading', { name: CLIENT })))
   await page.screenshot({ path: `${SHOTS}/e2e-05-client-detail.png` })
+  const tabBox = await page.getByRole('tab', { name: 'Contactos' }).boundingBox()
+  const tabsBox = await page.getByRole('tablist').boundingBox()
+  check('las pestañas miden lo que su texto y van a la izquierda', tabBox !== null && tabsBox !== null && tabBox.width < 160 && Math.abs(tabBox.x - tabsBox.x) <= 2, JSON.stringify({ tabBox, tabsBox }))
 
-  await page.getByRole('button', { name: 'Agregar contacto' }).click()
+  const addContactBtn = page.getByRole('button', { name: 'Agregar contacto' })
+  await addContactBtn.click()
   const contact = page.getByRole('dialog')
+  await contact.waitFor()
+  await page.waitForFunction(() => { const r = document.querySelector('[data-testid="form-drawer"]')?.getBoundingClientRect(); return !!r && Math.abs(r.right - window.innerWidth) <= 2 })
+  const dBox = await page.getByTestId('form-drawer').boundingBox()
+  const vp = page.viewportSize()
+  check('el drawer mide ~448px y va pegado a la derecha', dBox !== null && vp !== null && Math.abs(dBox.width - 448) <= 2 && Math.abs(dBox.x + dBox.width - vp.width) <= 2, JSON.stringify(dBox))
+  check('el drawer tiene botón de cierre y pie con Cancelar/Guardar', (await visible(contact.getByRole('button', { name: /Close|Cerrar/i }).first())) && (await visible(contact.getByRole('button', { name: 'Cancelar' }))) && (await visible(contact.getByRole('button', { name: 'Guardar' }))))
+  await page.mouse.click(5, 300)
+  check('clic fuera no cierra el drawer', await visible(contact))
+  await contact.getByRole('heading', { name: 'Nuevo contacto' }).click()
+  await page.keyboard.press('Escape')
+  await contact.waitFor({ state: 'hidden' })
+  check('Esc cierra y el foco vuelve al botón que lo abrió', await addContactBtn.evaluate((el) => el === document.activeElement))
+  await addContactBtn.click()
   await contact.getByLabel('Nombre', { exact: true }).fill('Ana Pérez')
   await contact.getByLabel('Teléfono').fill('555 123 4567')
   await contact.getByLabel('Correo').fill('no-es-correo')
@@ -192,22 +216,66 @@ await scenario(async (page) => {
   await contact.getByLabel('Correo').fill('ana@test.local')
   await contact.getByText('Decide', { exact: true }).click()
   await contact.getByText('Contacto principal').click()
+  await contact.getByRole('button', { name: /Relación con el cliente/ }).click()
+  await page.getByRole('option', { name: 'Cónyuge o pareja' }).click()
   await contact.getByRole('button', { name: 'Guardar' }).click()
   check('el contacto aparece como principal', await visible(page.getByText('Ana Pérez')) && (await visible(page.getByText('Principal', { exact: true }))))
+  check('y muestra su relación con el cliente', await visible(page.getByTestId('contact-relationship').filter({ hasText: 'Cónyuge o pareja' })))
+
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+  const editContact = page.getByRole('dialog')
+  check('Editar contacto abre el drawer con sus datos', (await visible(editContact.getByRole('heading', { name: 'Editar contacto' }))) && (await editContact.getByLabel('Nombre', { exact: true }).inputValue()) === 'Ana Pérez')
+  await editContact.getByLabel('Nombre', { exact: true }).fill('Ana Pérez Ruiz')
+  await editContact.getByRole('button', { name: 'Guardar' }).click()
+  check('al guardar, el contacto muestra el cambio', await visible(page.getByText('Ana Pérez Ruiz')))
+  await page.getByRole('button', { name: 'Archivar', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Reactivar', exact: true }).first().waitFor()
+  check('un contacto se archiva y deja de ofrecer Editar', (await page.getByRole('button', { name: 'Editar', exact: true }).count()) === 0)
+  await page.getByRole('button', { name: 'Reactivar', exact: true }).first().click()
+  check('y se reactiva', await visible(page.getByRole('button', { name: 'Editar', exact: true })))
 
   await page.getByRole('tab', { name: 'Domicilios' }).click()
   check('la pestaña activa se guarda en la URL', new URL(page.url()).searchParams.get('tab') === 'addresses', page.url())
   await page.getByRole('button', { name: 'Agregar domicilio' }).click()
   const address = page.getByRole('dialog')
   await address.getByLabel('Calle y número').fill('Av. Siempre Viva 742')
+  await address.getByLabel('Ubicación en Google Maps').fill('https://evil.example/maps')
+  await address.getByRole('button', { name: 'Guardar' }).click()
+  check('un enlace que no es de Google Maps se rechaza', await visible(address.getByText(/Pega un enlace de Google Maps/)))
+  await address.getByLabel('Ubicación en Google Maps').fill('https://maps.app.goo.gl/AbC123')
   await address.getByRole('button', { name: 'Guardar' }).click()
   check('el domicilio aparece con la etiqueta por defecto', (await visible(page.getByText('Av. Siempre Viva 742'))) && (await visible(page.getByText('Principal', { exact: true }))))
+  const mapsLink = page.getByRole('link', { name: /Ver en Google Maps/ })
+  check('y ofrece «Ver en Google Maps» en una pestaña nueva y segura',
+    (await visible(mapsLink)) &&
+    (await mapsLink.getAttribute('href')) === 'https://maps.app.goo.gl/AbC123' &&
+    (await mapsLink.getAttribute('target')) === '_blank' &&
+    ((await mapsLink.getAttribute('rel')) ?? '').includes('noopener'))
+
+  await page.getByRole('button', { name: 'Editar' }).click()
+  const editAddress = page.getByRole('dialog')
+  check('Editar abre el domicilio con sus datos', (await visible(editAddress.getByRole('heading', { name: 'Editar domicilio' }))) && (await editAddress.getByLabel('Calle y número').inputValue()) === 'Av. Siempre Viva 742' && (await editAddress.getByLabel('Ubicación en Google Maps').inputValue()) === 'https://maps.app.goo.gl/AbC123')
+  await editAddress.getByLabel('Calle y número').fill('Av. Siempre Viva 800')
+  await editAddress.getByLabel('Ubicación en Google Maps').fill('')
+  await editAddress.getByRole('button', { name: 'Guardar' }).click()
+  check('al guardar la edición la lista refleja la calle nueva', await visible(page.getByText('Av. Siempre Viva 800')))
+  check('y quitar la ubicación oculta el enlace a Maps', (await page.getByRole('link', { name: /Ver en Google Maps/ }).count()) === 0)
+  await page.getByRole('button', { name: 'Archivar', exact: true }).click()
+  check('un domicilio se archiva y deja de ofrecer Editar', (await visible(page.getByText('Archivado'))) && (await page.getByRole('button', { name: 'Editar' }).count()) === 0)
+  await page.getByRole('button', { name: 'Reactivar', exact: true }).click()
+  check('y se puede reactivar', await visible(page.getByRole('button', { name: 'Editar' })))
 
   await page.getByRole('tab', { name: 'Comentarios' }).click()
   await page.getByLabel('Comentario', { exact: true }).fill('Prefiere llamadas por la tarde')
   await page.getByRole('button', { name: 'Agregar comentario' }).click()
-  check('el comentario aparece en la lista', await visible(page.getByText('Prefiere llamadas por la tarde')))
-  check('y el formulario se limpia', (await page.getByLabel('Comentario', { exact: true }).inputValue()) === '')
+  // Se excluye el <textarea>: React refleja lo tecleado en su texto y coincidiría antes de que termine el guardado.
+  check('el comentario aparece en la lista', await visible(page.getByText('Prefiere llamadas por la tarde').and(page.locator(':not(textarea)'))))
+  const formCleared = await page
+    .waitForFunction(() => document.querySelector('textarea[name="body"]')?.value === '', null, { timeout: 8000 })
+    .then(() => true, () => false)
+  check('y el formulario se limpia', formCleared)
+  check('el comentario muestra quién lo escribió', await visible(page.getByTestId('comment-author').filter({ hasText: 'Eva Admin' })))
+  check('con su avatar de iniciales', (await visible(page.getByRole('img', { name: 'Eva Admin' }))) && (await page.getByRole('img', { name: 'Eva Admin' }).first().innerText()) === 'EA')
   await page.screenshot({ path: `${SHOTS}/e2e-06-client-comments.png` })
 
   await page.reload()
@@ -237,6 +305,9 @@ await scenario(async (page) => {
     (await page.getByRole('button', { name: 'Archivar cliente' }).count()) === 0)
   await page.getByRole('tab', { name: 'Comentarios' }).click()
   check('en Comentarios no ve el formulario de alta', (await visible(page.getByText('Prefiere llamadas por la tarde'))) && (await page.getByRole('button', { name: 'Agregar comentario' }).count()) === 0)
+  check('pero sí ve quién comentó (el directorio no pide users:read)', await visible(page.getByTestId('comment-author').filter({ hasText: 'Eva Admin' })))
+  await page.getByRole('tab', { name: 'Domicilios' }).click()
+  check('quien solo lee ve el domicilio sin Editar ni Archivar', (await visible(page.getByText('Av. Siempre Viva 800'))) && (await page.getByRole('button', { name: 'Editar' }).count()) === 0 && (await page.getByRole('button', { name: 'Archivar', exact: true }).count()) === 0)
 })
 await scenario(async (page) => {
   await login(page, creds.basic, '/ventas/clientes')
@@ -321,6 +392,55 @@ await scenario(async (page) => {
   await visible(page.getByText('Ningún cliente coincide con la búsqueda.'))
   execFileSync('docker', ['exec', 'supabase_db_daiku-db', 'psql', '-U', 'postgres', '-q', '-c', "insert into public.clients (kind, name) values ('individual', 'E2E Realtime Cliente')"])
   check('un cliente creado por otra sesión aparece sin recargar', await visible(page.getByRole('link', { name: 'E2E Realtime Cliente' })))
+})
+
+// 12. Inicio (maqueta) y alta de prospecto: el botón es lo único real y lleva a la página; el paso 1 busca clientes reales.
+await scenario(async (page) => {
+  await login(page, creds.admin)
+  check('el inicio es una vista previa del tablero', (await visible(page.getByText('Vista previa', { exact: true }))) && (await visible(page.getByText('Prospecciones del mes'))))
+  await page.screenshot({ path: `${SHOTS}/e2e-08-dashboard.png` })
+  await page.getByRole('button', { name: '+ Nuevo prospecto' }).click()
+  await page.waitForURL('**/ventas/prospectos/nuevo')
+  check('«+ Nuevo prospecto» abre la página de alta', await visible(page.getByRole('heading', { name: 'Nuevo prospecto' })))
+
+  // En una pantalla ancha el contenido mide 1200 px como máximo y queda centrado en el área principal.
+  await page.setViewportSize({ width: 1920, height: 900 })
+  const box = await page.getByTestId('page-container').boundingBox()
+  // clientWidth excluye la barra de desplazamiento, que no es parte del área donde se centra el contenido.
+  const main = await page.locator('main').evaluate((el) => ({ x: el.getBoundingClientRect().x, width: el.clientWidth }))
+  check('el contenido mide como máximo 1200 px', box !== null && Math.round(box.width) === 1200, String(box?.width))
+  check('y queda centrado en el área principal', box !== null && main !== null && Math.abs(box.x - main.x - (main.x + main.width - (box.x + box.width))) <= 1, JSON.stringify({ box, main }))
+  await page.screenshot({ path: `${SHOTS}/e2e-10-wide-layout.png` })
+  await page.setViewportSize({ width: 1280, height: 800 })
+
+  // El levantamiento responde cuándo, quién va, dónde y con quién.
+  check('el levantamiento pide Fecha y Hora', (await visible(page.getByLabel('Fecha'))) && (await visible(page.getByLabel('Hora', { exact: true }))))
+  check('el responsable es quien captura por defecto', await visible(page.getByRole('button', { name: /Eva Admin/ })))
+  check('sin cliente elegido se captura el domicilio', await visible(page.getByLabel('Calle y número')))
+  check('y el contacto principal del cliente atiende por defecto', await visible(page.getByText('El contacto principal del cliente')))
+
+  await page.getByText('Buscar cliente', { exact: true }).click()
+  const search = page.getByRole('searchbox', { name: 'Buscar cliente' })
+  await search.fill('5577771234')
+  check('el selector busca por el teléfono de un contacto', await visible(page.getByRole('option', { name: /E2E Ñandú Árbol/ })))
+  await search.fill('nandu arbol')
+  await page.getByRole('option', { name: /E2E Ñandú Árbol/ }).click()
+  check('al elegir un cliente el selector lo muestra', await visible(page.getByText('E2E Ñandú Árbol', { exact: true })))
+  check('con un cliente se ofrece su domicilio para el levantamiento', await visible(page.getByText('Obra · Calle Falsa 123 · Colonia E2E')))
+  check('y su contacto principal atiende en el sitio', await visible(page.getByText('Contacto E2E · 55 7777 1234')))
+  check('al elegir un domicilio ya no se pide capturarlo', (await page.getByLabel('Calle y número').count()) === 0)
+  await page.screenshot({ path: `${SHOTS}/e2e-09-new-prospect.png`, fullPage: true })
+
+  await page.getByText('Cliente nuevo', { exact: true }).click()
+  check('«Cliente nuevo» pide los datos del cliente en lugar del selector', await visible(page.getByLabel('Nombre o razón social')))
+  check('y un contacto principal', await visible(page.getByText('Contacto principal', { exact: true })))
+  check('y «Crear prospecto» sigue deshabilitado (vista previa)', await page.getByRole('button', { name: 'Crear prospecto' }).isDisabled())
+})
+await scenario(async (page) => {
+  await login(page, creds.viewer)
+  check('quien solo lee ve el inicio sin «+ Nuevo prospecto»', (await visible(page.getByText('Prospecciones del mes'))) && (await page.getByRole('button', { name: '+ Nuevo prospecto' }).count()) === 0)
+  await page.goto(`${BASE}/ventas/prospectos/nuevo`)
+  check('y la página de alta le da «Sin acceso»', await visible(page.getByRole('heading', { name: 'Sin acceso' })))
 })
 
 await browser.close()
