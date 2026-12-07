@@ -131,6 +131,40 @@ await scenario(async (page) => {
   check('Roles le da «Sin acceso»', await visible(page.getByRole('heading', { name: 'Sin acceso' })))
 })
 
+// 6. Sucursales: el admin lista y edita; quien solo lee no ve acciones de edición.
+const BRANCH = 'Punto Sao Paulo'
+await scenario(async (page) => {
+  await login(page, creds.admin, '/administracion/sucursales')
+  check('el admin ve la sucursal sembrada', await visible(page.getByRole('rowheader', { name: BRANCH })))
+  check('el admin ve el botón Editar', await visible(page.getByRole('button', { name: 'Editar' })))
+  await page.screenshot({ path: `${SHOTS}/e2e-04-branches.png` })
+
+  await page.getByRole('button', { name: 'Editar' }).first().click()
+  const dialog = page.getByRole('dialog')
+  check('Editar abre el modal', await visible(dialog.getByRole('heading', { name: 'Editar sucursal' })))
+  check('el código no se puede editar', await dialog.getByLabel('Código').isDisabled())
+
+  await dialog.getByLabel('Zona horaria').fill('Marte/Olympus')
+  await dialog.getByRole('button', { name: 'Guardar' }).click()
+  check('una zona horaria inválida se rechaza en el formulario', await visible(dialog.getByText(/Zona horaria no válida/)))
+
+  await dialog.getByLabel('Zona horaria').fill('America/Mexico_City')
+  await dialog.getByLabel('Nombre').fill(`${BRANCH} E2E`)
+  await dialog.getByRole('button', { name: 'Guardar' }).click()
+  check('al guardar se cierra el modal y la tabla refleja el cambio', await visible(page.getByRole('rowheader', { name: `${BRANCH} E2E` })))
+
+  // Restaura el nombre para dejar la BD local como estaba.
+  await page.getByRole('button', { name: 'Editar' }).first().click()
+  await page.getByRole('dialog').getByLabel('Nombre').fill(BRANCH)
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar' }).click()
+  check('el nombre se restaura', await visible(page.getByRole('rowheader', { name: BRANCH, exact: true })))
+})
+await scenario(async (page) => {
+  await login(page, creds.viewer, '/administracion/sucursales')
+  check('quien solo lee ve la sucursal asignada', await visible(page.getByRole('rowheader', { name: BRANCH })))
+  check('y no ve el botón Editar', (await page.getByRole('button', { name: 'Editar' }).count()) === 0)
+})
+
 await browser.close()
 
 const unexpected = consoleErrors.filter((text) => !/favicon|Failed to load resource: the server responded with a status of 4\d\d/.test(text))
