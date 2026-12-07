@@ -1,4 +1,5 @@
 // E2E de autenticación y permisos en un navegador real (Chromium headless). Lo lanza e2e/run.sh.
+import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright'
 
 const BASE = 'http://localhost:5173'
@@ -163,6 +164,163 @@ await scenario(async (page) => {
   await login(page, creds.viewer, '/administracion/sucursales')
   check('quien solo lee ve la sucursal asignada', await visible(page.getByRole('rowheader', { name: BRANCH })))
   check('y no ve el botón Editar', (await page.getByRole('button', { name: 'Editar' }).count()) === 0)
+})
+
+// 7. Clientes: el admin da de alta y completa el expediente; búsqueda y pestañas viven en la URL.
+const CLIENT = 'E2E Cliente Uno'
+await scenario(async (page) => {
+  await login(page, creds.admin, '/ventas/clientes')
+  check('Ventas > Clientes abre su pantalla', await visible(page.getByRole('heading', { name: 'Clientes', exact: true })))
+
+  await page.getByRole('button', { name: 'Nuevo cliente' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Crear cliente' }).click()
+  check('el nombre vacío se rechaza en el formulario', await visible(dialog.getByText(/Escribe el nombre del cliente|Please fill out this field|Rellena este campo/i)))
+  await dialog.getByLabel('Nombre o razón social').fill(`  ${CLIENT}  `)
+  await dialog.getByRole('button', { name: 'Crear cliente' }).click()
+  await page.waitForURL(/\/ventas\/clientes\/[0-9a-f-]{36}/)
+  check('al crear abre el detalle del cliente', await visible(page.getByRole('heading', { name: CLIENT })))
+  await page.screenshot({ path: `${SHOTS}/e2e-05-client-detail.png` })
+
+  await page.getByRole('button', { name: 'Agregar contacto' }).click()
+  const contact = page.getByRole('dialog')
+  await contact.getByLabel('Nombre', { exact: true }).fill('Ana Pérez')
+  await contact.getByLabel('Teléfono').fill('555 123 4567')
+  await contact.getByLabel('Correo').fill('no-es-correo')
+  await contact.getByRole('button', { name: 'Guardar' }).click()
+  check('un correo inválido se rechaza', await visible(contact.getByText('Correo no válido.')))
+  await contact.getByLabel('Correo').fill('ana@test.local')
+  await contact.getByText('Decide', { exact: true }).click()
+  await contact.getByText('Contacto principal').click()
+  await contact.getByRole('button', { name: 'Guardar' }).click()
+  check('el contacto aparece como principal', await visible(page.getByText('Ana Pérez')) && (await visible(page.getByText('Principal', { exact: true }))))
+
+  await page.getByRole('tab', { name: 'Domicilios' }).click()
+  check('la pestaña activa se guarda en la URL', new URL(page.url()).searchParams.get('tab') === 'addresses', page.url())
+  await page.getByRole('button', { name: 'Agregar domicilio' }).click()
+  const address = page.getByRole('dialog')
+  await address.getByLabel('Calle y número').fill('Av. Siempre Viva 742')
+  await address.getByRole('button', { name: 'Guardar' }).click()
+  check('el domicilio aparece con la etiqueta por defecto', (await visible(page.getByText('Av. Siempre Viva 742'))) && (await visible(page.getByText('Principal', { exact: true }))))
+
+  await page.getByRole('tab', { name: 'Comentarios' }).click()
+  await page.getByLabel('Comentario', { exact: true }).fill('Prefiere llamadas por la tarde')
+  await page.getByRole('button', { name: 'Agregar comentario' }).click()
+  check('el comentario aparece en la lista', await visible(page.getByText('Prefiere llamadas por la tarde')))
+  check('y el formulario se limpia', (await page.getByLabel('Comentario', { exact: true }).inputValue()) === '')
+  await page.screenshot({ path: `${SHOTS}/e2e-06-client-comments.png` })
+
+  await page.reload()
+  check('al recargar se conserva la pestaña de la URL', await visible(page.getByText('Prefiere llamadas por la tarde')))
+
+  await page.goto(`${BASE}/ventas/clientes/00000000-0000-0000-0000-000000000000`)
+  check('un cliente inexistente muestra el error y el enlace de regreso', (await visible(page.getByText(/no existe o no tienes acceso/))) && (await visible(page.getByRole('link', { name: /Clientes/ }))))
+
+  await page.goto(`${BASE}/ventas/clientes?q=${encodeURIComponent('cliente uno')}`)
+  check('la búsqueda de la URL filtra por nombre', await visible(page.getByRole('link', { name: CLIENT })))
+  await page.goto(`${BASE}/ventas/clientes?q=${encodeURIComponent('zzz-no-existe')}`)
+  check('una búsqueda sin resultados lo dice', await visible(page.getByText('Ningún cliente coincide con la búsqueda.')))
+  await page.goto(`${BASE}/ventas/clientes?q=${encodeURIComponent('%')}`)
+  check('el comodín % se busca literal (no devuelve todo)', await visible(page.getByText('Ningún cliente coincide con la búsqueda.')))
+})
+
+// 8. Quien solo lee clientes ve el expediente sin acciones de escritura.
+await scenario(async (page) => {
+  await login(page, creds.viewer, '/ventas/clientes')
+  check('quien solo lee ve el listado', await visible(page.getByRole('link', { name: CLIENT })))
+  check('y no ve «Nuevo cliente»', (await page.getByRole('button', { name: 'Nuevo cliente' }).count()) === 0)
+  await page.getByRole('link', { name: CLIENT }).click()
+  check('abre el detalle', await visible(page.getByRole('heading', { name: CLIENT })))
+  check('no ve «Agregar contacto» ni «Archivar cliente»',
+    (await visible(page.getByText('Ana Pérez'))) &&
+    (await page.getByRole('button', { name: 'Agregar contacto' }).count()) === 0 &&
+    (await page.getByRole('button', { name: 'Archivar cliente' }).count()) === 0)
+  await page.getByRole('tab', { name: 'Comentarios' }).click()
+  check('en Comentarios no ve el formulario de alta', (await visible(page.getByText('Prefiere llamadas por la tarde'))) && (await page.getByRole('button', { name: 'Agregar comentario' }).count()) === 0)
+})
+await scenario(async (page) => {
+  await login(page, creds.basic, '/ventas/clientes')
+  check('sin clients:read la ruta da «Sin acceso»', await visible(page.getByRole('heading', { name: 'Sin acceso' })))
+})
+
+// 9. Archivar: desaparece del listado salvo que se pidan los archivados.
+await scenario(async (page) => {
+  await login(page, creds.admin, '/ventas/clientes')
+  await page.getByRole('link', { name: CLIENT }).click()
+  await page.getByRole('button', { name: 'Archivar cliente' }).click()
+  check('al archivar el cliente queda marcado', await visible(page.getByText('Archivado').first()))
+  await page.getByRole('link', { name: '← Clientes' }).click()
+  await page.waitForURL('**/ventas/clientes')
+  check('el archivado no aparece en el listado normal', (await visible(page.getByText(/Aún no hay clientes|Ningún cliente/))) || (await page.getByRole('link', { name: CLIENT }).count()) === 0)
+  await page.getByText('Incluir archivados').click()
+  check('con «Incluir archivados» vuelve a aparecer', await visible(page.getByRole('link', { name: CLIENT })))
+  check('y el filtro queda en la URL', new URL(page.url()).searchParams.get('archivados') === '1', page.url())
+})
+
+// 10. Listado grande: scroll infinito con cursor y búsqueda en la BD (sin acentos ni mayúsculas).
+await scenario(async (page) => {
+  await login(page, creds.admin, `/ventas/clientes?q=${encodeURIComponent('e2e masivo')}`)
+  const rows = page.getByRole('link', { name: /^E2E Masivo/ })
+  check('la primera página trae 50 clientes', (await visible(rows)) && (await rows.count()) === 50, String(await rows.count()))
+  await page.screenshot({ path: `${SHOTS}/e2e-07-clients-infinite.png` })
+
+  let count = await rows.count()
+  for (let i = 0; i < 12 && count < 120; i += 1) {
+    await rows.last().scrollIntoViewIfNeeded()
+    await page.waitForTimeout(700)
+    count = await rows.count()
+  }
+  check('al bajar se cargan las páginas siguientes hasta los 120', count === 120, String(count))
+  const names = await rows.allInnerTexts()
+  check('sin repetidos ni faltantes', new Set(names).size === 120 && names.every((n, i) => n === `E2E Masivo ${String(i + 1).padStart(3, '0')}`))
+  check('al terminar ya no ofrece «Cargar más»', (await page.getByRole('button', { name: 'Cargar más' }).count()) === 0)
+
+  await page.goto(`${BASE}/ventas/clientes?q=${encodeURIComponent('NANDU arbol')}`)
+  check('la búsqueda ignora acentos y mayúsculas', await visible(page.getByRole('link', { name: 'E2E Ñandú Árbol' })))
+
+  await page.goto(`${BASE}/ventas/clientes?q=${encodeURIComponent('e2e masivo 1')}`)
+  await page.getByRole('link', { name: 'E2E Masivo 100' }).waitFor({ timeout: 8000 })
+  // Búsqueda por palabras: «1» coincide con cualquier nombre que lo contenga (001, 010–019, 021…091, 100–120 = 40).
+  check('una palabra más filtra en la BD', (await rows.count()) === 40, String(await rows.count()))
+})
+
+// 11. Búsqueda por palabras, contactos, total, escritura rápida, vuelta con filtro y realtime.
+await scenario(async (page) => {
+  const nandu = page.getByRole('link', { name: 'E2E Ñandú Árbol' })
+  await login(page, creds.admin, `/ventas/clientes?q=${encodeURIComponent('arbol nandu')}`)
+  check('las palabras se buscan en cualquier orden', await visible(nandu))
+
+  await page.goto(`${BASE}/ventas/clientes?q=${encodeURIComponent('5577771234')}`)
+  check('se encuentra por el teléfono de un contacto, sin espacios', await visible(nandu))
+  await page.goto(`${BASE}/ventas/clientes?q=${encodeURIComponent('NANDU.contacto@e2e.test')}`)
+  check('se encuentra por el correo de un contacto', await visible(nandu))
+  await page.goto(`${BASE}/ventas/clientes?q=${encodeURIComponent('arbol zzzz')}`)
+  check('con una palabra que no coincide no hay resultados', await visible(page.getByText('Ningún cliente coincide con la búsqueda.')))
+
+  await page.goto(`${BASE}/ventas/clientes?q=${encodeURIComponent('e2e masivo')}`)
+  check('muestra el total de coincidencias', await visible(page.getByTestId('clients-count').filter({ hasText: '50 de 120 clientes' })))
+
+  // Escribir rápido no pierde teclas y la URL se actualiza al terminar.
+  await page.goto(`${BASE}/ventas/clientes`)
+  const input = page.getByLabel('Buscar cliente')
+  await input.waitFor({ timeout: 8000 })
+  await input.pressSequentially('e2e masivo 05', { delay: 25 })
+  await page.waitForTimeout(1200)
+  check('escribir rápido conserva el texto completo', (await input.inputValue()) === 'e2e masivo 05', await input.inputValue())
+  check('y la URL lo refleja', new URL(page.url()).searchParams.get('q') === 'e2e masivo 05', page.url())
+
+  // Del detalle se vuelve al listado con la misma búsqueda.
+  await page.getByRole('link', { name: /^E2E Masivo 05/ }).first().click()
+  await page.getByRole('link', { name: '← Clientes' }).click()
+  await page.waitForURL(/\/ventas\/clientes\?/)
+  check('«← Clientes» conserva la búsqueda', new URL(page.url()).searchParams.get('q') === 'e2e masivo 05', page.url())
+  check('y el campo la muestra', (await page.getByLabel('Buscar cliente').inputValue()) === 'e2e masivo 05')
+
+  // Realtime: otro «usuario» crea un cliente y aparece sin recargar.
+  await page.goto(`${BASE}/ventas/clientes?q=${encodeURIComponent('e2e realtime')}`)
+  await visible(page.getByText('Ningún cliente coincide con la búsqueda.'))
+  execFileSync('docker', ['exec', 'supabase_db_daiku-db', 'psql', '-U', 'postgres', '-q', '-c', "insert into public.clients (kind, name) values ('individual', 'E2E Realtime Cliente')"])
+  check('un cliente creado por otra sesión aparece sin recargar', await visible(page.getByRole('link', { name: 'E2E Realtime Cliente' })))
 })
 
 await browser.close()
