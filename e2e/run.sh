@@ -37,6 +37,9 @@ insert into public.clients (kind, name) values ('company', 'E2E Ñandú Árbol')
 -- Un contacto para probar la búsqueda por teléfono y correo (el search_text lo mantiene un trigger).
 insert into public.client_contacts (client_id, name, phone, email)
   select id, 'Contacto E2E', '55 7777 1234', 'nandu.contacto@e2e.test' from public.clients where name = 'E2E Ñandú Árbol';
+-- Un domicilio para que el alta de prospecto lo ofrezca como lugar del levantamiento.
+insert into public.client_addresses (client_id, label, street, neighborhood)
+  select id, 'Obra', 'Calle Falsa 123', 'Colonia E2E' from public.clients where name = 'E2E Ñandú Árbol';
 SQL
 
 H=(-H "apikey: $SECRET_KEY" -H "Authorization: Bearer $SECRET_KEY" -H 'Content-Type: application/json')
