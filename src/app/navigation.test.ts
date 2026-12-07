@@ -32,9 +32,20 @@ describe("filterNavigation", () => {
     expect(ids(["users:manage"])).toEqual([["home", undefined]]);
   });
 
+  test("clientes:read muestra el grupo Ventas con Clientes", () => {
+    expect(ids(["clients:read"])).toEqual([
+      ["home", undefined],
+      ["sales", ["clients"]],
+    ]);
+  });
+
+  test("los grupos conservan su orden: Ventas antes que Administración", () => {
+    expect(ids(["users:read", "clients:read"]).map(([id]) => id)).toEqual(["home", "sales", "administration"]);
+  });
+
   test("no muta la navegación original", () => {
     filterNavigation(navigation, []);
-    expect(navigation[1]?.children).toHaveLength(3);
+    expect(navigation.find((item) => item.id === "administration")?.children).toHaveLength(3);
   });
 });
 

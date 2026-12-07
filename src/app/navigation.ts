@@ -2,8 +2,10 @@ import { isAllowed, type Access, type PermissionKey } from '../core/auth/access'
 import {
   IconAdministration,
   IconBranches,
+  IconClients,
   IconHome,
   IconRoles,
+  IconSales,
   IconUsers,
   type IconComponent,
 } from '../shared/icons'
@@ -29,6 +31,12 @@ export interface NavItem {
 
 export const navigation: NavItem[] = [
   { id: 'home', label: 'Inicio', icon: IconHome, to: '/', access: 'authenticated' },
+  {
+    id: 'sales',
+    label: 'Ventas',
+    icon: IconSales,
+    children: [{ id: 'clients', label: 'Clientes', to: '/ventas/clientes', icon: IconClients, access: routeAccess.clients }],
+  },
   {
     id: 'administration',
     label: 'Administración',
