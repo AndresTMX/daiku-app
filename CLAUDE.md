@@ -12,7 +12,7 @@ Frontend de Daiku. Repo hermano de `daiku-db` (migraciones) y `daiku-functions` 
 - `/home/andres/daiku-app`
 - `src/core/`: `supabase/` (cliente y tipos generados), `auth/` (sesión, guards, permisos), `store/` (RTK).
 - `src/app/`: router, layouts con menú, `navigation.ts` y `routeAccess.ts` (el acceso de cada pantalla vive en un solo lugar).
-- `src/modules/<módulo>/`: ver "Arquitectura". Hoy: `auth` (login), `branches` (sucursales) y `clients` (clientes).
+- `src/modules/<módulo>/`: ver "Arquitectura". Hoy: `auth` (login), `branches` (sucursales), `clients` (clientes), `users` (directorio de usuarios), `dashboard` (inicio, vista previa) y `prospects` (alta de prospectos, aún sin persistir).
 - **Dónde nos quedamos y qué falta (los tres repos): `docs/estado.md`. Léelo al empezar una sesión y actualízalo al cerrarla.**
 - `src/shared/`: iconos y piezas comunes. `scripts/sync-db.sh`: regenera tipos y permisos desde `daiku-db`.
 - `e2e/`: Playwright contra el stack local (no corre en la CI).
@@ -36,7 +36,7 @@ src/modules/<módulo>/
 
 - Flujo `presentation → application → infrastructure`; `domain` no depende de nadie. La UI nunca llama a Supabase directo.
 - Otros módulos importan solo lo que exporta el `index.ts`. Lo que usan 2+ módulos se promueve a `shared/`. No se crean capas vacías.
-- `pages` componen containers y no tienen lógica. `containers` traen datos, manejan estado y hacen las mutaciones. `components` son presentacionales (props y eventos, sin store ni red). `modals` y `drawers` reciben `isOpen`/`onOpenChange` del padre, no hacen fetch y envuelven un container.
+- `pages` componen containers y no tienen lógica. `containers` traen datos, manejan estado y hacen las mutaciones. `components` son presentacionales (props y eventos, sin store ni red). `modals` y `drawers` reciben `isOpen`/`onOpenChange` del padre, no hacen fetch y envuelven un container. **Los formularios van en `Drawer`** (accesibilidad): `FormDrawer` (botón de cierre visible, `isDismissable={false}`, 448px, `Drawer.Body` con scroll y `DrawerFormActions` fijo al pie) y el foco vuelve al botón que lo abrió. El modal queda para confirmaciones cortas.
 - Popover, Dropdown y Tooltip no son diálogos: van en `components/`.
 - RTK Query: un `application/{módulo}API.ts` por módulo, tags por entidad con `id` y `'LIST'`, y toda mutación invalida ambos. No se copian datos de RTK a un slice.
 - Estado, en este orden: dato del servidor → RTK Query; compartible por enlace o que sobreviva a F5 (filtros, orden, pestaña, id) → URL con `useSearchParams` y valores por defecto; compartido entre componentes sin relación → slice; lo demás → `useState`.
@@ -60,6 +60,8 @@ src/modules/<módulo>/
 - Sin push directo a `main` (ruleset en GitHub).
 
 ## Gotchas
+- HeroUI `Autocomplete.Trigger` no es `role=button`, y su `ClearButton` (aun oculto) coincide con `getByRole('button', {name:/Cliente/})`: en e2e se hace clic por texto. En los selectores de cliente se usa `ClientPicker` (con búsqueda), no un autocompletado.
+- Enlaces de Google Maps: se validan en la BD (CHECK) y con `isMapsUrl` (regex espejo); solo se renderizan como `<a target="_blank" rel="noopener noreferrer">` si pasan.
 - Todo `api.injectEndpoints` lleva `...injectOptions` (de `core/store/api`): con HMR, RTK ignora un endpoint que ya existe con el mismo nombre y, si cambió de `query` a `infiniteQuery`, la pantalla falla con «use…Query is not a function» hasta recargar. Si aun así aparece ese error, recarga la página (F5).
 - `modules/<módulo>/router.tsx` importa `routeAccess` de `app/` (módulo → app): compromiso para que router y menú compartan una sola fuente de acceso. Si crece, `routeAccess` pasa a `core/auth`.
 - `useCan` solo decide qué mostrar; un UPDATE sin permiso en RLS no falla, afecta 0 filas (por eso se pide la fila de vuelta).
