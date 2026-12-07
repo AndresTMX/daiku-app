@@ -44,6 +44,14 @@ create_user "$E2E_ADMIN_EMAIL"  "$E2E_ADMIN_PASSWORD"  Eva   Admin  admin
 create_user "$E2E_BASIC_EMAIL"  "$E2E_BASIC_PASSWORD"  Beto  Basico e2e_basic
 create_user "$E2E_VIEWER_EMAIL" "$E2E_VIEWER_PASSWORD" Vera  Viewer e2e_viewer
 
+# El viewer necesita pertenecer a la sucursal: sin user_branches la RLS no le deja ver ninguna.
+docker exec -i supabase_db_daiku-db psql -U postgres -q <<'SQL'
+insert into public.user_branches (user_id, branch_id)
+select u.id, b.id from auth.users u, public.branches b
+where u.email = 'e2e-viewer@test.local' and b.code = 'punto-sao-paulo'
+on conflict do nothing;
+SQL
+
 # --- servidor de desarrollo (se apaga al terminar)
 cd "$ROOT"
 "$ROOT/node_modules/.bin/vite" --port "$PORT" --strictPort >"$ARTIFACTS/vite.log" 2>&1 &
