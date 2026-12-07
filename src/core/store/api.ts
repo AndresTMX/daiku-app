@@ -13,7 +13,7 @@ export interface ApiError {
 export const api = createApi({
   reducerPath: 'api',
   baseQuery: fakeBaseQuery<ApiError>(),
-  tagTypes: ['Permissions'],
+  tagTypes: ['Permissions', 'Branches'],
   refetchOnFocus: true,
   refetchOnReconnect: true,
   endpoints: () => ({}),

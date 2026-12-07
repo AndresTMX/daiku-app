@@ -3,6 +3,7 @@ import { accessRoute } from '../core/auth/accessRoute'
 import type { Access } from '../core/auth/access'
 import { loadPermissions } from '../core/auth/loadPermissions'
 import { authRoutes } from '../modules/auth'
+import { branchesRoutes } from '../modules/branches'
 import { AuthRoot } from './AuthRoot'
 import { AppLayout } from './layouts/AppLayout'
 import { HomePage } from './pages/HomePage'
@@ -35,7 +36,7 @@ export const router = createBrowserRouter([
             children: [
               accessRoute('authenticated', { index: true, element: <HomePage /> }),
               page('administracion/usuarios', 'Usuarios', routeAccess.users),
-              page('administracion/sucursales', 'Sucursales', routeAccess.branches),
+              ...branchesRoutes,
               page('administracion/roles', 'Roles', routeAccess.roles),
               // Respaldo universal: nunca lleva un guard más estricto que 'authenticated', para evitar bucles.
               page('*', 'Página no encontrada', 'authenticated'),

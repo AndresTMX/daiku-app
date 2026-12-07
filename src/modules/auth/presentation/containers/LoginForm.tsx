@@ -3,7 +3,7 @@ import { useState, type SyntheticEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { safeNextPath } from '../../../../core/auth/safeNextPath'
 import { signIn } from '../../infrastructure/authService'
-import { FormMessage } from '../components/FormMessage'
+import { FormMessage } from '../../../../shared/components/FormMessage'
 
 export function LoginForm() {
   const navigate = useNavigate()
