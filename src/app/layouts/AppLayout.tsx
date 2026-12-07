@@ -12,7 +12,7 @@ const NO_PERMISSIONS: readonly PermissionKey[] = []
 
 /**
  * Shell de la app autenticada. La ventana no se desplaza: el menú lateral queda fijo y solo el
- * contenedor central tiene scroll. El contenido usa todo el ancho disponible, con padding responsivo.
+ * contenedor central tiene scroll. El contenido se centra y llega a 1200 px como máximo, con padding responsivo.
  * El menú muestra solo lo que `my_permissions()` permite (el `loader` de la ruta ya dejó los permisos en caché).
  */
 export function AppLayout() {
@@ -34,7 +34,9 @@ export function AppLayout() {
       />
       <main className="min-w-0 flex-1 overflow-y-auto">
         <div className="p-4 sm:p-6 lg:p-8">
-          <Outlet />
+          <div className="mx-auto w-full max-w-[1200px]" data-testid="page-container">
+            <Outlet />
+          </div>
         </div>
       </main>
     </div>

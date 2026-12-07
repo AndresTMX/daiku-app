@@ -5,9 +5,10 @@ import { loadPermissions } from '../core/auth/loadPermissions'
 import { authRoutes } from '../modules/auth'
 import { branchesRoutes } from '../modules/branches'
 import { clientsRoutes } from '../modules/clients'
+import { DashboardPage } from '../modules/dashboard'
+import { prospectsRoutes } from '../modules/prospects'
 import { AuthRoot } from './AuthRoot'
 import { AppLayout } from './layouts/AppLayout'
-import { HomePage } from './pages/HomePage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { RouteError } from './pages/RouteError'
 import { routeAccess } from './routeAccess'
@@ -35,10 +36,11 @@ export const router = createBrowserRouter([
           {
             errorElement: <RouteError />,
             children: [
-              accessRoute('authenticated', { index: true, element: <HomePage /> }),
+              accessRoute('authenticated', { index: true, element: <DashboardPage /> }),
               page('administracion/usuarios', 'Usuarios', routeAccess.users),
               ...branchesRoutes,
               ...clientsRoutes,
+              ...prospectsRoutes,
               page('administracion/roles', 'Roles', routeAccess.roles),
               // Respaldo universal: nunca lleva un guard más estricto que 'authenticated', para evitar bucles.
               page('*', 'Página no encontrada', 'authenticated'),
