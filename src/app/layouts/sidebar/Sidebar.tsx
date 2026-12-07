@@ -1,5 +1,6 @@
 import { Button, ScrollShadow, Tooltip } from '@heroui/react'
 import { useLocation } from 'react-router'
+import { Logo } from '../../../shared/components/Logo'
 import { IconCollapseMenu, IconExpandMenu } from '../../../shared/icons'
 import type { NavItem } from '../../navigation'
 import { SidebarCollapsedNav } from './SidebarCollapsedNav'
@@ -36,7 +37,7 @@ export function Sidebar({ items, collapsed, canToggle, onToggle, email, onSignOu
       <div
         className={`flex h-14 shrink-0 items-center ${collapsed ? 'justify-center' : 'justify-between ps-4 pe-2'}`}
       >
-        {!collapsed && <span className="truncate text-sm font-semibold">Daiku</span>}
+        {!collapsed && <Logo className="h-4 w-auto" />}
         {canToggle && (
           <Tooltip delay={0}>
             <Button isIconOnly aria-label={toggleLabel} size="sm" variant="ghost" onPress={onToggle}>
