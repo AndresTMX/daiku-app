@@ -12,7 +12,8 @@ Frontend de Daiku. Repo hermano de `daiku-db` (migraciones) y `daiku-functions` 
 - `/home/andres/daiku-app`
 - `src/core/`: `supabase/` (cliente y tipos generados), `auth/` (sesión, guards, permisos), `store/` (RTK).
 - `src/app/`: router, layouts con menú, `navigation.ts` y `routeAccess.ts` (el acceso de cada pantalla vive en un solo lugar).
-- `src/modules/<módulo>/`: ver "Arquitectura". Hoy: `auth` (login) y `branches` (sucursales).
+- `src/modules/<módulo>/`: ver "Arquitectura". Hoy: `auth` (login), `branches` (sucursales) y `clients` (clientes).
+- **Dónde nos quedamos y qué falta (los tres repos): `docs/estado.md`. Léelo al empezar una sesión y actualízalo al cerrarla.**
 - `src/shared/`: iconos y piezas comunes. `scripts/sync-db.sh`: regenera tipos y permisos desde `daiku-db`.
 - `e2e/`: Playwright contra el stack local (no corre en la CI).
 
@@ -40,6 +41,7 @@ src/modules/<módulo>/
 - RTK Query: un `application/{módulo}API.ts` por módulo, tags por entidad con `id` y `'LIST'`, y toda mutación invalida ambos. No se copian datos de RTK a un slice.
 - Estado, en este orden: dato del servidor → RTK Query; compartible por enlace o que sobreviva a F5 (filtros, orden, pestaña, id) → URL con `useSearchParams` y valores por defecto; compartido entre componentes sin relación → slice; lo demás → `useState`.
 - Iconos solo desde `shared/icons`; HeroUI se importa directo de `@heroui/react`.
+- Listados que pueden crecer: `build.infiniteQuery` de RTK Query con cursor `(name, id)` y la RPC de búsqueda de la BD (PostgREST corta en 1000 filas). `useInfiniteScroll` (IntersectionObserver) pide la siguiente página, y siempre hay un botón «Cargar más» de respaldo. Búsqueda y filtros van en la URL, con debounce, y el input nunca se controla con la URL (`useUrlSearchText`: perdería teclas). El estado del listado vive en un hook del módulo (`useClientsList`), no en el container. La BD busca por palabras en cualquier orden (nombre y contactos) y devuelve el total solo en la primera página. Realtime (`clientsRealtime.ts`, un canal compartido) solo invalida cachés desde `onCacheEntryAdded`; los datos se piden por la vía normal. «← Clientes» vuelve con la búsqueda vía `state` del router (`clientsListPath` lo valida).
 
 ## Autorización
 - Toda ruta se declara con `accessRoute(access, …)`; sin `access` no compila. Un 403 se muestra dentro del layout, no como redirección.
@@ -58,6 +60,7 @@ src/modules/<módulo>/
 - Sin push directo a `main` (ruleset en GitHub).
 
 ## Gotchas
+- Todo `api.injectEndpoints` lleva `...injectOptions` (de `core/store/api`): con HMR, RTK ignora un endpoint que ya existe con el mismo nombre y, si cambió de `query` a `infiniteQuery`, la pantalla falla con «use…Query is not a function» hasta recargar. Si aun así aparece ese error, recarga la página (F5).
 - `modules/<módulo>/router.tsx` importa `routeAccess` de `app/` (módulo → app): compromiso para que router y menú compartan una sola fuente de acceso. Si crece, `routeAccess` pasa a `core/auth`.
 - `useCan` solo decide qué mostrar; un UPDATE sin permiso en RLS no falla, afecta 0 filas (por eso se pide la fila de vuelta).
 - Node local 22.13: algunos paquetes piden ≥22.22 (por eso `happy-dom` y no `jsdom`).
