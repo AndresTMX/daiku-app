@@ -9,14 +9,20 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "e2e": "bash e2e/run.sh"
   },
   "dependencies": {
     "@heroui/react": "^3.2.8",
     "@heroui/styles": "^3.2.8",
+    "@reduxjs/toolkit": "^2.16.0",
+    "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/vite": "^4.3.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-icons": "^5.7.0",
+    "react-redux": "^9.3.1",
+    "react-router": "^8.5.3",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
@@ -28,6 +34,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "happy-dom": "^21.0.4",
     "oxlint": "^1.96.0",
+    "playwright": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
