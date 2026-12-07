@@ -16,22 +16,19 @@ Rama `feat/acceso` en los tres repos, solo local (nada subido). Se renombrará c
 
 | Repo | Hecho | Sin commitear |
 |---|---|---|
-| `daiku-db` | Migraciones: cierre de privilegios por defecto, acceso y permisos, sucursales, clientes (contactos, domicilios, comentarios), búsqueda de clientes. 143 pruebas pgTAP en verde. | `20261207203000_clients.sql`, `20261207213000_clients_search.sql`, sus pruebas, guardarraíles y docs |
-| `daiku-functions` | Estructura inicial y CI | — (falta `requirePermission` y `inviteUser`) |
-| `daiku-app` | Auth, shell, sucursales y clientes (listado con búsqueda en BD, scroll infinito, total, realtime, detalle, alta). `tsc`, lint, 49 pruebas unitarias, build y e2e completo en verde. | Todo el módulo de clientes, tipos regenerados, e2e, `CLAUDE.md` y este documento |
+| `daiku-db` | Migraciones: cierre de privilegios por defecto, acceso y permisos, sucursales, clientes (contactos, domicilios, comentarios), búsqueda de clientes, relación de contactos, enlace de Maps y `user_directory`. 167 pruebas pgTAP en verde. | — (todo commiteado) |
+| `daiku-functions` | Estructura inicial y CI | — (falta `requirePermission`; `inviteUser` pospuesto) |
+| `daiku-app` | Auth, shell, sucursales, clientes (búsqueda en BD, scroll infinito, realtime, detalle, alta; contactos y domicilios editables y archivables, drawers, autores de comentarios con avatar), inicio con vista previa y página de alta de prospectos (solo el paso 1 es real). `tsc`, lint, 74 pruebas unitarias y e2e (113 checks) en verde. | — (todo commiteado) |
 
 ## Pendientes, en orden
 
-1. **Commits** del trabajo sin commitear (proponer y esperar confirmación). Mensajes en español, Conventional Commits, sin `Co-Authored-By`, `git add` con rutas explícitas.
-   - db: `feat: clientes con contactos, domicilios y comentarios`; `feat: búsqueda por palabras y paginación por cursor de clientes` (search_text, índice trigram, total, realtime).
-   - app: `chore: regenera tipos y permisos con el módulo de clientes`; `feat: módulo de clientes con listado, detalle y alta`; `feat: búsqueda en la BD, scroll infinito y tiempo real en clientes`; `test: e2e de clientes`; `docs: estado y arquitectura de clientes`.
-2. **Decidir** `e2e/search-probe.mjs` (sin versionar): propuesta, borrarlo, el e2e ya cubre el caso.
-3. **daiku-functions:** `requirePermission` en `_shared/` y la Edge Function `inviteUser`.
-4. **Investigar el pico de la primera interacción** del buscador de clientes (~140 ms a x1, ~600 ms a x4; `createElement` de React). Siguiente paso: React Profiler.
-5. **Falla intermitente del e2e**, vista una vez y sin causa conocida. Si reaparece, capturar la salida completa.
-6. **Cuenta local vieja** `admin@daiku.local`: pendiente de que se decida si se borra.
-7. **Autocompletado** de clientes (límite 5) para la página de nuevo prospecto.
-8. **Diseño conceptual** (sin detalle de BD todavía): prospectos, proyectos, visitas y dashboard.
+1. **daiku-functions:** `requirePermission` en `_shared/`. `inviteUser` **pospuesto**.
+2. **Investigar el pico de la primera interacción** del buscador de clientes (~140 ms a x1, ~600 ms a x4; `createElement` de React). Plan: React Profiler vía Playwright; meta < 100 ms con CPU x4.
+3. **Cuenta local vieja** `admin@daiku.local`: pendiente de que se decida si se borra.
+4. **Prospectos reales:** persistir los pasos 2 a 4 (levantamiento, proyecto) tras el diseño de BD de prospectos, proyectos y visitas. Hoy «Crear prospecto» está deshabilitado.
+5. **Permiso propio de prospectos** cuando se modelen los proyectos; por ahora `clients:manage` (`routeAccess.prospectCreate`).
+6. **`PersonAvatar` como enlace:** no hay página de perfil; decidir si apunta a usuarios o a clientes.
+7. **Proceso Vite huérfano** posible tras `e2e/run.sh` (el hijo node de vite); revisar que el script lo termine.
 
 ## Cierre del slice (con orden explícito del usuario)
 
@@ -53,7 +50,9 @@ Orden de merge: db → functions → app.
 - **Facturado** = factura emitida.
 - Al **aceptar una cotización** se pide un anticipo (ver el proceso del Excel del negocio, que no se sube al repo).
 - **Dashboard inicial:** widgets conceptuales (prospecciones del mes, proyectos sin actualizar desde su ingreso, facturado del mes). Sin costos: no hay datos para calcularlos.
-- Botón «Nuevo prospecto» lleva a una página para elegir o crear cliente, agendar el levantamiento (fotos y medidas), detalles del proyecto y archivos.
+- Botón «Nuevo prospecto» (único elemento real del dashboard) solo abre la página de alta: elegir o crear cliente, levantamiento (cuándo, dónde, quién va y con quién), detalles del proyecto y archivos. Contenido de 1200px máximo y centrado.
+- El cliente se elige con un **select con búsqueda** (`ClientPicker`); el autocompletado se descartó.
+- Los formularios del módulo de clientes van en **drawer** (más accesible que modal).
 
 ## Decisiones técnicas que no se deducen del código
 
@@ -61,6 +60,8 @@ Orden de merge: db → functions → app.
 - No indexar expresiones con funciones propias: se evalúan con los privilegios de quien escribe. `clients.search_text` se mantiene con triggers `SECURITY DEFINER` y lleva el índice GIN trigram.
 - PostgREST corta en 1000 filas (`max_rows`): los listados grandes usan RPC con cursor.
 - El input de búsqueda nunca se controla con la URL (pierde teclas); ver `useUrlSearchText`.
+- Autores y responsables se resuelven con `user_directory` (sin correos, permiso `clients:read`), no con `list_users`.
+- Un e2e intermitente fue una carrera del propio test (el textarea coincidía con `getByText`), ya corregida.
 - Realtime solo invalida cachés de RTK Query; no se usa el contenido del evento.
 - Arquitectura del frontend y gotchas: `CLAUDE.md`. Seguridad y permisos: `daiku-db/docs/acceso-permisos.md`.
 
