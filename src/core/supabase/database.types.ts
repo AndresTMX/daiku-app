@@ -51,6 +51,100 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"client_addresses": {
+                  Row: {
+                    "active": boolean,"city": string | null,"client_id": string,"created_at": string,"id": string,"label": string,"neighborhood": string | null,"postal_code": string | null,"reference": string | null,"state": string | null,"street": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"city"?: string | null,"client_id": string,"created_at"?: string,"id"?: string,"label"?: string,"neighborhood"?: string | null,"postal_code"?: string | null,"reference"?: string | null,"state"?: string | null,"street": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"city"?: string | null,"client_id"?: string,"created_at"?: string,"id"?: string,"label"?: string,"neighborhood"?: string | null,"postal_code"?: string | null,"reference"?: string | null,"state"?: string | null,"street"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_addresses_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"client_comment_categories": {
+                  Row: {
+                    "active": boolean,"code": string,"name": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"code": string,"name": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "active"?: boolean,"code"?: string,"name"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"client_comments": {
+                  Row: {
+                    "body": string,"category": string,"client_id": string,"created_at": string,"created_by": string | null,"id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"category": string,"client_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string
+                  }
+                  Update: {
+                    "body"?: string,"category"?: string,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_comments_category_fkey"
+      columns: ["category"]
+isOneToOne: false
+      referencedRelation: "client_comment_categories"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "client_comments_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"client_contacts": {
+                  Row: {
+                    "active": boolean,"client_id": string,"created_at": string,"email": string | null,"id": string,"is_primary": boolean,"name": string,"phone": string | null,"roles": (string)[],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"client_id": string,"created_at"?: string,"email"?: string | null,"id"?: string,"is_primary"?: boolean,"name": string,"phone"?: string | null,"roles"?: (string)[],"updated_at"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"client_id"?: string,"created_at"?: string,"email"?: string | null,"id"?: string,"is_primary"?: boolean,"name"?: string,"phone"?: string | null,"roles"?: (string)[],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_contacts_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"clients": {
+                  Row: {
+                    "active": boolean,"created_at": string,"created_by": string | null,"id": string,"kind": string,"name": string,"responsible_id": string | null,"search_text": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind": string,"name": string,"responsible_id"?: string | null,"search_text"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: string,"name"?: string,"responsible_id"?: string | null,"search_text"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"modules": {
                   Row: {
                     "description": string | null,"name": string,"page": string | null,"requires_aal2": boolean
@@ -197,17 +291,35 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "_is_account_active":
+            "_client_search_text":
+{ Args: { "p_client": string,"p_name": string }; Returns: string
+                           },
+"_is_account_active":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
 "_roles_of_user":
 { Args: { "p_user_id": string }; Returns: (string)[]
                            },
+"_search_key":
+{ Args: { "p_text": string }; Returns: string
+                           },
 "_user_has_permission":
 { Args: { "p_action": string,"p_module": string,"p_user_id": string }; Returns: boolean
                            },
+"add_client_address":
+{ Args: { "p_city"?: string,"p_client": string,"p_label"?: string,"p_neighborhood"?: string,"p_postal_code"?: string,"p_reference"?: string,"p_state"?: string,"p_street": string }; Returns: string
+                           },
+"add_client_comment":
+{ Args: { "p_body": string,"p_category": string,"p_client": string }; Returns: string
+                           },
+"add_client_contact":
+{ Args: { "p_client": string,"p_email"?: string,"p_name": string,"p_phone"?: string,"p_primary"?: boolean,"p_roles"?: (string)[] }; Returns: string
+                           },
 "check_permission":
 { Args: { "p_action": string,"p_module": string }; Returns: boolean
+                           },
+"create_client":
+{ Args: { "p_kind": string,"p_name": string,"p_responsible"?: string }; Returns: string
                            },
 "create_user_profile":
 { Args: { "p_first_name": string,"p_last_name": string,"p_roles": (string)[],"p_user_id": string }; Returns: undefined
@@ -224,6 +336,14 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "action": string,"module": string
             }[]
+                           },
+"search_clients":
+{ Args: { "p_after_id"?: string,"p_after_name"?: string,"p_include_inactive"?: boolean,"p_limit"?: number,"p_search"?: string,"p_with_total"?: boolean }; Returns: {
+              "active": boolean,"created_at": string,"id": string,"kind": string,"name": string,"total": number
+            }[]
+                           },
+"set_primary_client_contact":
+{ Args: { "p_contact": string }; Returns: undefined
                            }
           }
           Enums: {
