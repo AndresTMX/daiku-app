@@ -12,7 +12,7 @@ Frontend de Daiku. Repo hermano de `daiku-db` (migraciones) y `daiku-functions` 
 - `/home/andres/daiku-app`
 - `src/core/`: `supabase/` (cliente y tipos generados), `auth/` (sesión, guards, permisos), `store/` (RTK).
 - `src/app/`: router, layouts con menú, `navigation.ts` y `routeAccess.ts` (el acceso de cada pantalla vive en un solo lugar).
-- `src/modules/<módulo>/`: `infrastructure/` (acceso a datos), `presentation/{pages,containers,components}`. Hoy: `auth` (login).
+- `src/modules/<módulo>/`: ver "Arquitectura". Hoy: `auth` (login) y `branches` (sucursales).
 - `src/shared/`: iconos y piezas comunes. `scripts/sync-db.sh`: regenera tipos y permisos desde `daiku-db`.
 - `e2e/`: Playwright contra el stack local (no corre en la CI).
 
@@ -20,6 +20,26 @@ Frontend de Daiku. Repo hermano de `daiku-db` (migraciones) y `daiku-functions` 
 - `pnpm dev` | `pnpm build` (tsc + vite) | `pnpm lint` | `pnpm test`.
 - `scripts/sync-db.sh`: regenera `database.types.ts` y `permissions.ts` y crea `.env.local`; correrlo tras cada migración de `daiku-db` (stack local levantado).
 - `pnpm e2e`: login, menú y 403 en un navegador real; necesita el stack de `daiku-db` levantado y Chromium (`pnpm exec playwright install chromium`).
+
+## Arquitectura
+Misma guía que `/home/andres/test-heroui-v3/CLAUDE.md` (secciones "Estructura", "Clasificación de componentes" y "Estado"): ahí está el detalle; aquí lo que no se puede olvidar.
+
+```
+src/modules/<módulo>/
+  domain/          reglas y tipos puros; sin React, sin RTK, sin cliente de BD
+  application/     endpoints RTK Query en {módulo}API.ts (y {módulo}UISlice si hay estado de UI compartido)
+  infrastructure/  acceso a datos (llamadas a Supabase)
+  presentation/    pages, containers, components, modals, drawers, widgets, hooks
+  router.tsx       rutas del módulo        index.ts   barrel: única API pública
+```
+
+- Flujo `presentation → application → infrastructure`; `domain` no depende de nadie. La UI nunca llama a Supabase directo.
+- Otros módulos importan solo lo que exporta el `index.ts`. Lo que usan 2+ módulos se promueve a `shared/`. No se crean capas vacías.
+- `pages` componen containers y no tienen lógica. `containers` traen datos, manejan estado y hacen las mutaciones. `components` son presentacionales (props y eventos, sin store ni red). `modals` y `drawers` reciben `isOpen`/`onOpenChange` del padre, no hacen fetch y envuelven un container.
+- Popover, Dropdown y Tooltip no son diálogos: van en `components/`.
+- RTK Query: un `application/{módulo}API.ts` por módulo, tags por entidad con `id` y `'LIST'`, y toda mutación invalida ambos. No se copian datos de RTK a un slice.
+- Estado, en este orden: dato del servidor → RTK Query; compartible por enlace o que sobreviva a F5 (filtros, orden, pestaña, id) → URL con `useSearchParams` y valores por defecto; compartido entre componentes sin relación → slice; lo demás → `useState`.
+- Iconos solo desde `shared/icons`; HeroUI se importa directo de `@heroui/react`.
 
 ## Autorización
 - Toda ruta se declara con `accessRoute(access, …)`; sin `access` no compila. Un 403 se muestra dentro del layout, no como redirección.
@@ -38,4 +58,6 @@ Frontend de Daiku. Repo hermano de `daiku-db` (migraciones) y `daiku-functions` 
 - Sin push directo a `main` (ruleset en GitHub).
 
 ## Gotchas
+- `modules/<módulo>/router.tsx` importa `routeAccess` de `app/` (módulo → app): compromiso para que router y menú compartan una sola fuente de acceso. Si crece, `routeAccess` pasa a `core/auth`.
+- `useCan` solo decide qué mostrar; un UPDATE sin permiso en RLS no falla, afecta 0 filas (por eso se pide la fila de vuelta).
 - Node local 22.13: algunos paquetes piden ≥22.22 (por eso `happy-dom` y no `jsdom`).
