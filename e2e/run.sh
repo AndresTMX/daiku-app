@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# E2E de autenticación y permisos contra el stack local de Supabase (no corre en la CI: necesita Docker).
+# Requisitos: stack levantado en daiku-db (`supabase start -x imgproxy,vector,logflare`), `supabase` y `docker`
+# en el PATH, `.env.local` (lo crea `scripts/sync-db.sh`) y Chromium de Playwright
+# (`pnpm exec playwright install chromium`). Crea 3 cuentas de prueba SOLO en la BD local si no existen.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+DB_REPO="${DB_REPO:-$ROOT/../daiku-db}"
+PORT=5173
+ARTIFACTS="$ROOT/e2e/.artifacts"
+mkdir -p "$ARTIFACTS"
+
+[ -f "$ROOT/.env.local" ] || { echo "Falta .env.local: corre scripts/sync-db.sh"; exit 1; }
+eval "$(cd "$DB_REPO" && supabase status -o env | grep -E '^(API_URL|SECRET_KEY)=')"
+case "$API_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) echo "rechazado: API_URL no es local ($API_URL)"; exit 1 ;; esac
+
+# Contraseñas de prueba: solo existen en la BD local y los valores no son secretos.
+export E2E_ADMIN_EMAIL=e2e-admin@test.local E2E_ADMIN_PASSWORD='E2e-Admin-Test-1234'
+export E2E_BASIC_EMAIL=e2e-basic@test.local E2E_BASIC_PASSWORD='E2e-Basic-Test-1234'
+export E2E_VIEWER_EMAIL=e2e-viewer@test.local E2E_VIEWER_PASSWORD='E2e-Viewer-Test-1234'
+export SHOTS_DIR="$ARTIFACTS"
+
+# --- roles de prueba: sin permisos (e2e_basic) y solo branches:read (e2e_viewer)
+docker exec -i supabase_db_daiku-db psql -U postgres -q <<'SQL'
+insert into public.roles (name) values ('e2e_basic'), ('e2e_viewer') on conflict do nothing;
+insert into public.role_permissions (role, module, action) values ('e2e_viewer', 'branches', 'read') on conflict do nothing;
+SQL
+
+H=(-H "apikey: $SECRET_KEY" -H "Authorization: Bearer $SECRET_KEY" -H 'Content-Type: application/json')
+create_user() { # email password first_name last_name role
+  local tmp code uid
+  tmp="$(mktemp)"
+  code="$(curl -s -o "$tmp" -w '%{http_code}' -X POST "$API_URL/auth/v1/admin/users" "${H[@]}" \
+    -d "{\"email\":\"$1\",\"password\":\"$2\",\"email_confirm\":true}")"
+  if [ "$code" = "200" ]; then
+    uid="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"])' "$tmp")"
+    curl -s -o /dev/null -X POST "$API_URL/rest/v1/rpc/create_user_profile" "${H[@]}" \
+      -d "{\"p_user_id\":\"$uid\",\"p_first_name\":\"$3\",\"p_last_name\":\"$4\",\"p_roles\":[\"$5\"]}"
+  fi
+  rm -f "$tmp"
+}
+create_user "$E2E_ADMIN_EMAIL"  "$E2E_ADMIN_PASSWORD"  Eva   Admin  admin
+create_user "$E2E_BASIC_EMAIL"  "$E2E_BASIC_PASSWORD"  Beto  Basico e2e_basic
+create_user "$E2E_VIEWER_EMAIL" "$E2E_VIEWER_PASSWORD" Vera  Viewer e2e_viewer
+
+# --- servidor de desarrollo (se apaga al terminar)
+cd "$ROOT"
+"$ROOT/node_modules/.bin/vite" --port "$PORT" --strictPort >"$ARTIFACTS/vite.log" 2>&1 &
+VITE_PID=$!
+trap 'kill "$VITE_PID" 2>/dev/null || true' EXIT
+for _ in $(seq 1 60); do curl -s -o /dev/null "http://localhost:$PORT" && break; sleep 0.5; done
+
+node "$ROOT/e2e/auth.e2e.mjs"
