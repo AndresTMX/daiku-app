@@ -1,0 +1,53 @@
+import { Button, Chip } from '@heroui/react'
+import { CONTACT_ROLE_LABELS, type ClientContact } from '../../domain/client'
+
+interface ContactsListProps {
+  contacts: ClientContact[]
+  /** Sin esto la lista es de solo lectura (sin permiso `clients:manage`). */
+  actions?: {
+    onSetPrimary: (contact: ClientContact) => void
+    onToggleActive: (contact: ClientContact) => void
+  }
+}
+
+export function ContactsList({ contacts, actions }: ContactsListProps) {
+  if (contacts.length === 0) return <p className="text-muted">Este cliente aún no tiene contactos.</p>
+  return (
+    <ul className="flex flex-col gap-3">
+      {contacts.map((contact) => (
+        <li
+          key={contact.id}
+          className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border border-separator p-4 ${contact.active ? '' : 'opacity-60'}`}
+        >
+          <div className="flex flex-col gap-1">
+            <p className="flex flex-wrap items-center gap-2 font-medium">
+              {contact.name}
+              {contact.isPrimary && <Chip color="accent" size="sm" variant="soft">Principal</Chip>}
+              {!contact.active && <Chip size="sm" variant="soft">Archivado</Chip>}
+            </p>
+            <p className="text-sm text-muted">{[contact.phone, contact.email].filter(Boolean).join(' · ') || 'Sin teléfono ni correo'}</p>
+            {contact.roles.length > 0 && (
+              <p className="flex flex-wrap gap-1">
+                {contact.roles.map((role) => (
+                  <Chip key={role} size="sm" variant="secondary">{CONTACT_ROLE_LABELS[role]}</Chip>
+                ))}
+              </p>
+            )}
+          </div>
+          {actions && (
+            <div className="flex gap-2">
+              {contact.active && !contact.isPrimary && (
+                <Button size="sm" variant="secondary" onPress={() => actions.onSetPrimary(contact)}>
+                  Hacer principal
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" onPress={() => actions.onToggleActive(contact)}>
+                {contact.active ? 'Archivar' : 'Reactivar'}
+              </Button>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}

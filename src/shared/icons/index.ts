@@ -3,6 +3,8 @@
 export type { IconType as IconComponent } from 'react-icons'
 export {
   TbBuildingStore as IconBranches,
+  TbAddressBook as IconClients,
+  TbBriefcase as IconSales,
   TbChevronDown as IconChevronDown,
   TbHome as IconHome,
   TbLayoutSidebarLeftCollapse as IconCollapseMenu,

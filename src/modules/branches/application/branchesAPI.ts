@@ -1,8 +1,9 @@
-import { api } from '../../../core/store/api'
+import { api, injectOptions } from '../../../core/store/api'
 import type { Branch, BranchChanges } from '../domain/branch'
 import { listBranches, updateBranch } from '../infrastructure/branchesService'
 
 export const branchesAPI = api.injectEndpoints({
+  ...injectOptions,
   endpoints: (build) => ({
     branches: build.query<Branch[], void>({
       queryFn: listBranches,
