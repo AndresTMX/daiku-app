@@ -33,3 +33,55 @@ jobs:
         run: pnpm build
       - name: Pruebas
         run: pnpm test
+
+  # Prueba de punta a punta contra la BD local de daiku-db (Docker en el runner). Ref de la BD: variable de repositorio DB_REF
+  # (por defecto main). Mientras el PR de la BD no esté mergeado, apunta DB_REF a su rama (mvp-v0.1).
+  # Es un status check aparte: súmalo al ruleset de main cuando haya corrido en verde una vez.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: AndresTMX/daiku-db
+          ref: ${{ vars.DB_REF || 'main' }}
+          path: daiku-db
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - run: pnpm install --frozen-lockfile
+      - name: Levantar la BD local desde cero
+        working-directory: daiku-db
+        run: |
+          supabase start -x imgproxy,vector,logflare
+          supabase db reset
+      - name: Variables, tipos y permisos desde la BD
+        env:
+          DB_DIR: ${{ github.workspace }}/daiku-db
+        run: bash scripts/sync-db.sh
+      - name: Tipos y permisos al día con la BD
+        run: git diff --exit-code -- src/core/supabase/database.types.ts src/core/auth/permissions.ts
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: E2E
+        env:
+          DB_REPO: ${{ github.workspace }}/daiku-db
+        run: pnpm e2e
+      - name: Capturas del e2e
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: e2e/.artifacts
+          retention-days: 7
+      - name: Parar stack
+        if: always()
+        working-directory: daiku-db
+        run: supabase stop --no-backup
