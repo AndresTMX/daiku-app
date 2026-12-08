@@ -35,6 +35,11 @@ describe('passwordChangeRedirect', () => {
   it('la pantalla de cambio no se redirige a sí misma', () => {
     expect(passwordChangeRedirect(flagged, PASSWORD_CHANGE_PATH, PASSWORD_CHANGE_PATH)).toBeNull()
   })
+  it('tolera barra final y mayúsculas en la ruta', () => {
+    for (const path of [`${PASSWORD_CHANGE_PATH}/`, `${PASSWORD_CHANGE_PATH}//`, '/Cambiar-Contrasena', '/CAMBIAR-CONTRASENA/']) {
+      expect(passwordChangeRedirect(flagged, path, path)).toBeNull()
+    }
+  })
   it('sin bandera no redirige', () => {
     expect(passwordChangeRedirect({ app_metadata: {} }, '/clientes', '/clientes')).toBeNull()
   })

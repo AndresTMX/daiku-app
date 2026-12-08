@@ -23,7 +23,8 @@ const MESSAGES: Record<string, string> = {
   cannot_suspend_self: 'No puedes suspender tu propia cuenta.',
   user_not_found: 'El usuario ya no existe.',
   admin_target_forbidden: 'Solo un administrador puede modificar a otro administrador.',
-  password_change_not_detected: 'Aún no se detecta el cambio de contraseña. Inténtalo de nuevo.',
+  admin_required: 'Solo un administrador puede realizar esta acción.',
+  same_password: 'La contraseña nueva debe ser distinta de la temporal.',
 }
 
 const STATUS_FALLBACK: Record<number, string> = {
