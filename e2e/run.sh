@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E2E de autenticación y permisos contra el stack local de Supabase (no corre en la CI: necesita Docker).
+# E2E contra el stack local de Supabase. En la CI corre el job `e2e` (levanta daiku-db con Docker); en local, el stack propio.
 # Requisitos: stack levantado en daiku-db (`supabase start -x imgproxy,vector,logflare`), `supabase` y `docker`
 # en el PATH, `.env.local` (lo crea `scripts/sync-db.sh`) y Chromium de Playwright
 # (`pnpm exec playwright install chromium`). Crea 3 cuentas de prueba SOLO en la BD local si no existen.
