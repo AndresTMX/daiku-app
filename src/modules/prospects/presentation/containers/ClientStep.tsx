@@ -1,7 +1,8 @@
 import { FieldError, Input, Label, Radio, RadioGroup, TextField } from '@heroui/react'
 import { useState } from 'react'
+import { FormMessage } from '../../../../shared/components/FormMessage'
 import { CLIENT_KINDS, CLIENT_KIND_LABELS, ClientPicker, type Client } from '../../../clients'
-import { ContactFields } from '../components/ContactFields'
+import { ContactFieldsGroup } from './ContactFieldsGroup'
 import { OptionSelect } from '../components/OptionSelect'
 import { Group, Step } from '../components/Step'
 
@@ -12,11 +13,13 @@ interface ClientStepProps {
   onModeChange: (mode: ClientMode) => void
   client: Client | null
   onClientChange: (client: Client | null) => void
+  /** Mensaje cuando se intentó guardar sin elegir cliente. */
+  error?: string
 }
 
 const KIND_OPTIONS = CLIENT_KINDS.map((id) => ({ id, label: CLIENT_KIND_LABELS[id] }))
 
-export function ClientStep({ mode, onModeChange, client, onClientChange }: ClientStepProps) {
+export function ClientStep({ mode, onModeChange, client, onClientChange, error }: ClientStepProps) {
   const [kind, setKind] = useState<string>('individual')
 
   return (
@@ -42,7 +45,10 @@ export function ClientStep({ mode, onModeChange, client, onClientChange }: Clien
       </RadioGroup>
 
       {mode === 'existing' ? (
-        <ClientPicker value={client} onChange={onClientChange} />
+        <>
+          <ClientPicker value={client} onChange={onClientChange} />
+          {error && <FormMessage message={error} status="danger" />}
+        </>
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -54,7 +60,7 @@ export function ClientStep({ mode, onModeChange, client, onClientChange }: Clien
             <OptionSelect label="Tipo de cliente" name="newClientKind" options={KIND_OPTIONS} value={kind} onChange={setKind} />
           </div>
           <Group title="Contacto principal">
-            <ContactFields prefix="newClient" />
+            <ContactFieldsGroup prefix="newClient" />
           </Group>
         </>
       )}

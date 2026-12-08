@@ -4,6 +4,7 @@ import {
   IconBranches,
   IconClients,
   IconHome,
+  IconProjects,
   IconRoles,
   IconSales,
   IconUsers,
@@ -35,7 +36,10 @@ export const navigation: NavItem[] = [
     id: 'sales',
     label: 'Ventas',
     icon: IconSales,
-    children: [{ id: 'clients', label: 'Clientes', to: '/ventas/clientes', icon: IconClients, access: routeAccess.clients }],
+    children: [
+      { id: 'clients', label: 'Clientes', to: '/ventas/clientes', icon: IconClients, access: routeAccess.clients },
+      { id: 'projects', label: 'Proyectos', to: '/ventas/proyectos', icon: IconProjects, access: routeAccess.projects },
+    ],
   },
   {
     id: 'administration',

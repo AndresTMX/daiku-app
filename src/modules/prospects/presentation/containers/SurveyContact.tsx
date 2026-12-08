@@ -1,7 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useContactsQuery, type ClientContact } from '../../../clients'
-import { ContactFields } from '../components/ContactFields'
+import { ContactFieldsGroup } from './ContactFieldsGroup'
 import { OptionSelect, type Option } from '../components/OptionSelect'
 
 const OTHER = '__other__'
@@ -28,7 +28,7 @@ export function SurveyContact({ clientId }: { clientId: string | null }) {
   return (
     <>
       <OptionSelect label="Atiende en el sitio" name="surveyContact" options={options} value={selected} onChange={setChoice} />
-      {selected === OTHER && <ContactFields prefix="survey" />}
+      {selected === OTHER && <ContactFieldsGroup prefix="survey" />}
     </>
   )
 }

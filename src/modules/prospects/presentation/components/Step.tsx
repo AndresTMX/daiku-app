@@ -3,13 +3,13 @@ import type { ReactNode } from 'react'
 
 export function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   return (
-    <Card>
+    <Card className="gap-5 p-5 sm:p-8">
       <Card.Header>
         <Card.Title>
           {number}. {title}
         </Card.Title>
       </Card.Header>
-      <Card.Content className="flex flex-col gap-4">{children}</Card.Content>
+      <Card.Content className="flex flex-col gap-6">{children}</Card.Content>
     </Card>
   )
 }

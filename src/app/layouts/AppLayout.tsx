@@ -32,7 +32,7 @@ export function AppLayout() {
         onSignOut={signOut}
         onToggle={toggle}
       />
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      <main className="relative min-w-0 flex-1 overflow-y-auto">
         <div className="p-4 sm:p-6 lg:p-8">
           <div className="mx-auto w-full max-w-[1200px]" data-testid="page-container">
             <Outlet />

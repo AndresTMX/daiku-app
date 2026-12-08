@@ -1,6 +1,6 @@
 /**
- * Datos de ejemplo del tablero. Son una maqueta: no hay proyectos ni citas en la BD todavía. Deben ser genéricos
- * (el repo es público) y se reemplazan por una RPC agregada cuando exista el módulo de proyectos.
+ * Datos de ejemplo del tablero (indicadores, estatus y agenda). Son una maqueta: aún no hay RPC agregadas. Deben ser genéricos
+ * (el repo es público). La tarjeta «Proyectos» ya es real: usa el listado del módulo `projects`.
  */
 export interface PreviewStat {
   id: string
@@ -19,17 +19,21 @@ export const PREVIEW_STATS: PreviewStat[] = [
 ]
 
 export interface PreviewStatus {
+  /** Código real del estatus (`project_statuses.code`): de él sale el color. */
+  code: string
   name: string
   count: number
 }
 
-/** Los nombres de estatus son ilustrativos: se validan con el negocio al modelar los proyectos. */
+/** Cantidades de ejemplo sobre los estatus reales del catálogo. */
 export const PREVIEW_STATUSES: PreviewStatus[] = [
-  { name: 'Prospecto', count: 24 },
-  { name: 'Cotizado', count: 15 },
-  { name: 'Aceptado', count: 9 },
-  { name: 'En proceso', count: 6 },
-  { name: 'Facturado', count: 5 },
+  { code: 'new', name: 'Nuevo', count: 12 },
+  { code: 'visit_scheduled', name: 'Visita agendada', count: 9 },
+  { code: 'visited', name: 'Visitado', count: 7 },
+  { code: 'quoted', name: 'Cotizado', count: 15 },
+  { code: 'accepted', name: 'Aceptado', count: 9 },
+  { code: 'in_progress', name: 'En proceso', count: 6 },
+  { code: 'completed', name: 'Terminado', count: 5 },
 ]
 
 export interface PreviewAppointment {
@@ -41,21 +45,7 @@ export interface PreviewAppointment {
 
 export const PREVIEW_AGENDA: PreviewAppointment[] = [
   { time: '09:30', title: 'Levantamiento', place: 'Cliente A · Colonia Centro', owner: 'Luis' },
+  { time: '11:00', title: 'Reunión de propuesta', place: 'Cliente C · Oficina', owner: 'Ana' },
   { time: '12:00', title: 'Levantamiento', place: 'Cliente B · Colonia Norte', owner: 'Marta' },
+  { time: '16:30', title: 'Entrega de muebles', place: 'Cliente D · Residencial Sur', owner: 'Luis' },
 ]
-
-export interface PreviewStalled {
-  project: string
-  client: string
-  status: string
-  lastChange: string
-  days: number
-}
-
-export const PREVIEW_STALLED: PreviewStalled[] = [
-  { project: 'Cocina Norte', client: 'Cliente A', status: 'Cotizado', lastChange: 'hace 21 días', days: 21 },
-  { project: 'Closet Sur', client: 'Cliente B', status: 'Prospecto', lastChange: 'hace 16 días', days: 16 },
-]
-
-/** Días sin movimiento a partir de los cuales una fila se marca como atrasada. */
-export const STALLED_THRESHOLD_DAYS = 15

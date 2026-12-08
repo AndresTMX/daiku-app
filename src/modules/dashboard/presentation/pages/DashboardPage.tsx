@@ -1,17 +1,21 @@
 import { Button, Chip } from '@heroui/react'
 import { useNavigate } from 'react-router'
 import { useCan } from '../../../../core/auth/useCan'
+import { ProjectsList, PROJECTS_PATH } from '../../../projects'
 import { NEW_PROSPECT_PATH } from '../../../prospects'
-import { PREVIEW_AGENDA, PREVIEW_STALLED, PREVIEW_STATS, PREVIEW_STATUSES } from '../../domain/preview'
-import { StalledProjects } from '../components/StalledProjects'
+import { PREVIEW_AGENDA, PREVIEW_STATS, PREVIEW_STATUSES } from '../../domain/preview'
+import { ProjectsCard } from '../components/ProjectsCard'
 import { StatCard } from '../components/StatCard'
 import { StatusBars } from '../components/StatusBars'
 import { TodayAgenda } from '../components/TodayAgenda'
 
-/** Tablero de inicio. Solo «Nuevo prospecto» es real; los widgets son una maqueta con datos de ejemplo. */
+/**
+ * Tablero de inicio. «Nuevo prospecto» y la tarjeta «Proyectos» son reales; los indicadores, el avance por estatus
+ * y la agenda son una maqueta con datos de ejemplo.
+ */
 export function DashboardPage() {
   const navigate = useNavigate()
-  const canCreateProspect = useCan('clients', 'manage')
+  const canCreateProspect = useCan('projects', 'manage')
 
   return (
     <section className="flex flex-col gap-4">
@@ -22,7 +26,7 @@ export function DashboardPage() {
             <Chip size="sm" variant="soft">
               Vista previa
             </Chip>
-            <span>Los indicadores son de ejemplo.</span>
+            <span>Los indicadores, el avance por estatus y la agenda son de ejemplo; la tarjeta Proyectos muestra datos reales.</span>
           </div>
         </div>
         {canCreateProspect && <Button onPress={() => void navigate(NEW_PROSPECT_PATH)}>+ Nuevo prospecto</Button>}
@@ -37,7 +41,9 @@ export function DashboardPage() {
         <StatusBars statuses={PREVIEW_STATUSES} />
         <TodayAgenda appointments={PREVIEW_AGENDA} />
       </div>
-      <StalledProjects projects={PREVIEW_STALLED} />
+      <ProjectsCard allPath={PROJECTS_PATH}>
+        <ProjectsList compact defaultStaleOnly />
+      </ProjectsCard>
     </section>
   )
 }

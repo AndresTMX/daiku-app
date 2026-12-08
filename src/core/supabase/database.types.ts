@@ -53,14 +53,14 @@ export type Database = {
                   ]
                 },"client_addresses": {
                   Row: {
-                    "active": boolean,"city": string | null,"client_id": string,"created_at": string,"id": string,"label": string,"maps_url": string | null,"neighborhood": string | null,"postal_code": string | null,"reference": string | null,"state": string | null,"street": string,"updated_at": string
+                    "active": boolean,"city": string | null,"client_id": string,"created_at": string,"exterior_number": string | null,"id": string,"interior_number": string | null,"label": string,"maps_url": string | null,"neighborhood": string | null,"postal_code": string | null,"reference": string | null,"state": string | null,"street": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"city"?: string | null,"client_id": string,"created_at"?: string,"id"?: string,"label"?: string,"maps_url"?: string | null,"neighborhood"?: string | null,"postal_code"?: string | null,"reference"?: string | null,"state"?: string | null,"street": string,"updated_at"?: string
+                    "active"?: boolean,"city"?: string | null,"client_id": string,"created_at"?: string,"exterior_number"?: string | null,"id"?: string,"interior_number"?: string | null,"label"?: string,"maps_url"?: string | null,"neighborhood"?: string | null,"postal_code"?: string | null,"reference"?: string | null,"state"?: string | null,"street": string,"updated_at"?: string
                   }
                   Update: {
-                    "active"?: boolean,"city"?: string | null,"client_id"?: string,"created_at"?: string,"id"?: string,"label"?: string,"maps_url"?: string | null,"neighborhood"?: string | null,"postal_code"?: string | null,"reference"?: string | null,"state"?: string | null,"street"?: string,"updated_at"?: string
+                    "active"?: boolean,"city"?: string | null,"client_id"?: string,"created_at"?: string,"exterior_number"?: string | null,"id"?: string,"interior_number"?: string | null,"label"?: string,"maps_url"?: string | null,"neighborhood"?: string | null,"postal_code"?: string | null,"reference"?: string | null,"state"?: string | null,"street"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -192,6 +192,122 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"project_status_history": {
+                  Row: {
+                    "changed_at": string,"changed_by": string | null,"from_code": string | null,"id": string,"project_id": string,"reason": string | null,"to_code": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "changed_at"?: string,"changed_by"?: string | null,"from_code"?: string | null,"id"?: string,"project_id": string,"reason"?: string | null,"to_code": string
+                  }
+                  Update: {
+                    "changed_at"?: string,"changed_by"?: string | null,"from_code"?: string | null,"id"?: string,"project_id"?: string,"reason"?: string | null,"to_code"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_status_history_from_code_fkey"
+      columns: ["from_code"]
+isOneToOne: false
+      referencedRelation: "project_statuses"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "project_status_history_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_status_history_to_code_fkey"
+      columns: ["to_code"]
+isOneToOne: false
+      referencedRelation: "project_statuses"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"project_statuses": {
+                  Row: {
+                    "active": boolean,"code": string,"name": string,"sort_order": number,"stage": string,"stale_after_days": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"code": string,"name": string,"sort_order"?: number,"stage": string,"stale_after_days"?: number | null
+                  }
+                  Update: {
+                    "active"?: boolean,"code"?: string,"name"?: string,"sort_order"?: number,"stage"?: string,"stale_after_days"?: number | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"project_visits": {
+                  Row: {
+                    "address_id": string | null,"client_id": string,"contact_id": string | null,"created_at": string,"created_by": string | null,"ends_at": string,"id": string,"notes": string | null,"project_id": string,"responsible_id": string | null,"starts_at": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_id"?: string | null,"client_id": string,"contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"ends_at": string,"id"?: string,"notes"?: string | null,"project_id": string,"responsible_id"?: string | null,"starts_at": string,"status"?: string
+                  }
+                  Update: {
+                    "address_id"?: string | null,"client_id"?: string,"contact_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"ends_at"?: string,"id"?: string,"notes"?: string | null,"project_id"?: string,"responsible_id"?: string | null,"starts_at"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_visits_client_id_address_id_fkey"
+      columns: ["client_id","address_id"]
+isOneToOne: false
+      referencedRelation: "client_addresses"
+      referencedColumns: ["client_id","id"]
+    },{
+      foreignKeyName: "project_visits_client_id_contact_id_fkey"
+      columns: ["client_id","contact_id"]
+isOneToOne: false
+      referencedRelation: "client_contacts"
+      referencedColumns: ["client_id","id"]
+    },{
+      foreignKeyName: "project_visits_project_id_client_id_fkey"
+      columns: ["project_id","client_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id","client_id"]
+    }
+                  ]
+                },"projects": {
+                  Row: {
+                    "active": boolean,"address_id": string | null,"branch_id": string,"client_id": string,"created_at": string,"created_by": string | null,"description": string | null,"id": string,"name": string,"responsible_id": string | null,"status_changed_at": string,"status_code": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"address_id"?: string | null,"branch_id": string,"client_id": string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"name": string,"responsible_id"?: string | null,"status_changed_at"?: string,"status_code": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"address_id"?: string | null,"branch_id"?: string,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"id"?: string,"name"?: string,"responsible_id"?: string | null,"status_changed_at"?: string,"status_code"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "projects_branch_id_fkey"
+      columns: ["branch_id"]
+isOneToOne: false
+      referencedRelation: "branches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "projects_client_id_address_id_fkey"
+      columns: ["client_id","address_id"]
+isOneToOne: false
+      referencedRelation: "client_addresses"
+      referencedColumns: ["client_id","id"]
+    },{
+      foreignKeyName: "projects_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "projects_status_code_fkey"
+      columns: ["status_code"]
+isOneToOne: false
+      referencedRelation: "project_statuses"
+      referencedColumns: ["code"]
+    }
                   ]
                 },"role_permissions": {
                   Row: {
@@ -327,7 +443,7 @@ isOneToOne: false
 { Args: { "p_action": string,"p_module": string,"p_user_id": string }; Returns: boolean
                            },
 "add_client_address":
-{ Args: { "p_city"?: string,"p_client": string,"p_label"?: string,"p_maps_url"?: string,"p_neighborhood"?: string,"p_postal_code"?: string,"p_reference"?: string,"p_state"?: string,"p_street": string }; Returns: string
+{ Args: { "p_city"?: string,"p_client": string,"p_exterior_number"?: string,"p_interior_number"?: string,"p_label"?: string,"p_maps_url"?: string,"p_neighborhood"?: string,"p_postal_code"?: string,"p_reference"?: string,"p_state"?: string,"p_street": string }; Returns: string
                            },
 "add_client_comment":
 { Args: { "p_body": string,"p_category": string,"p_client": string }; Returns: string
@@ -341,15 +457,28 @@ isOneToOne: false
 "create_client":
 { Args: { "p_kind": string,"p_name": string,"p_responsible"?: string }; Returns: string
                            },
+"create_prospect":
+{ Args: { "p_payload": Json }; Returns: string
+                           },
 "create_user_profile":
 { Args: { "p_first_name": string,"p_last_name": string,"p_roles": (string)[],"p_user_id": string }; Returns: undefined
                            },
 "has_branch_access":
 { Args: { "p_branch_id": string }; Returns: boolean
                            },
+"list_roles":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "description": string,"name": string
+            }[]
+                           },
+"list_roles_overview":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "description": string,"full_access": boolean,"name": string,"permissions": Json,"user_count": number
+            }[]
+                           },
 "list_users":
 { Args: Record<PropertyKey, never>; Returns: {
-              "confirmed": boolean,"created_at": string,"email": string,"first_name": string,"last_name": string,"last_sign_in_at": string,"roles": (string)[],"suspended": boolean,"user_id": string
+              "branches": Json,"confirmed": boolean,"created_at": string,"email": string,"first_name": string,"last_name": string,"last_sign_in_at": string,"must_change_password": boolean,"roles": (string)[],"suspended": boolean,"user_id": string
             }[]
                            },
 "my_permissions":
@@ -360,6 +489,11 @@ isOneToOne: false
 "search_clients":
 { Args: { "p_after_id"?: string,"p_after_name"?: string,"p_include_inactive"?: boolean,"p_limit"?: number,"p_search"?: string,"p_with_total"?: boolean }; Returns: {
               "active": boolean,"created_at": string,"id": string,"kind": string,"name": string,"total": number
+            }[]
+                           },
+"search_projects":
+{ Args: { "p_after_id"?: string,"p_after_key"?: string,"p_limit"?: number,"p_order"?: string,"p_search"?: string,"p_stage"?: string,"p_stale_only"?: boolean,"p_with_total"?: boolean }; Returns: {
+              "address_summary": string,"branch_id": string,"branch_name": string,"client_id": string,"client_name": string,"id": string,"name": string,"next_visit_at": string,"responsible_id": string,"stage": string,"stale": boolean,"status_changed_at": string,"status_code": string,"status_name": string,"total": number
             }[]
                            },
 "set_primary_client_contact":
