@@ -12,7 +12,7 @@ Punto de retoma para una sesión nueva. Actualizar al cerrar cada sesión. Cubre
 
 ## Dónde estamos
 
-Rama de trabajo **`mvp-v0.1`** en los tres repos, solo local (no está subida; en el remoto solo existe `main`). Cada repo tiene `origin` en GitHub. Módulos hechos: acceso, permisos y sucursales, clientes, prospectos y proyectos, administración de usuarios y roles (solo lectura).
+El MVP v0.1 ya está en `main` en los tres repos (PR #1 de cada uno, aprobados y mergeados; la rama `mvp-v0.1` se borró del remoto). Cada repo tiene `origin` en GitHub. Módulos hechos: acceso, permisos y sucursales, clientes, prospectos y proyectos, administración de usuarios y roles (solo lectura).
 
 | Repo | Hecho |
 |---|---|
@@ -48,16 +48,18 @@ Menores:
 
 ## Sin verificar en la nube
 
-Todo se ha probado contra el stack local. Nunca se ha corrido contra el proyecto Supabase real: las migraciones, las Edge Functions, los workflows `deploy.yml` de db y functions, el SMTP de producción y el plan de Supabase. Los ajustes de Auth de la nube (registro público, contraseña mínima, URL Configuration) se hacen a mano en el dashboard; `config.jsonc` solo rige en local.
+Todo se ha probado contra el stack local. Los `deploy.yml` de db y functions ya corrieron en `main` contra el proyecto real (`SUPABASE_PROJECT_REF` configurada) y **abortaron sin cambiar nada**: el CLI 3.5.0 pide confirmación y en CI no hay terminal. Se corrige con `--yes` en el PR `fix/deploy-yes` de cada repo (el de `daiku-db` suma además el workflow manual `bootstrap-admin.yml`). Hasta que se mergeen y se apruebe el environment `production`, las migraciones y las Edge Functions siguen sin aplicarse en la nube. Tampoco verificados: el SMTP de producción y el plan de Supabase. Los ajustes de Auth de la nube (registro público, contraseña mínima, URL Configuration) se hacen a mano en el dashboard; `config.jsonc` solo rige en local.
 
-## Cierre del slice (con orden explícito del usuario)
+## Cierre del slice y activación de producción
 
-Orden de merge: db → functions → app (las funciones usan RPC de la BD y la app usa ambas).
-1. Subir `mvp-v0.1` en cada repo.
-2. PRs de gobierno `chore/codeowners` por separado (`* @<aprobador>`; la rama ya existe local en `daiku-app`). Requiere que el aprobador acepte las invitaciones a los tres repos.
-3. PRs de funcionalidad. En `daiku-app`, la variable de repositorio `DB_REF` debe apuntar a `mvp-v0.1` mientras el PR de la BD no esté mergeado.
-4. Activar `require_code_owner_review` en el ruleset, ya con CODEOWNERS mergeado, y evaluar sumar el check `e2e` cuando haya corrido en verde.
-5. Para activar producción: variable `SUPABASE_PROJECT_REF` (y `ALLOWED_ORIGIN` en functions), secretos en el environment `production`, primer admin a mano (ver `daiku-db/CLAUDE.md`) y las variables `VITE_SUPABASE_*` en Vercel.
+Hecho: PRs de funcionalidad de los tres repos mergeados (db → functions → app). La variable `DB_REF` de `daiku-app` vuelve a `main`. Los environments `production` de db y functions tienen un reviewer requerido.
+
+Pendiente:
+1. Mergear los PR `fix/deploy-yes` de `daiku-db` y `daiku-functions` (`--yes` en los pasos que escriben). Cada despliegue queda esperando la aprobación del reviewer del environment.
+2. Primer admin en producción: workflow manual `bootstrap-admin.yml` (viene en el PR de `daiku-db`; usa secretos `BOOTSTRAP_ADMIN_*` y `SUPABASE_SECRET_KEY` del environment `production`) o a mano como indica `daiku-db/docs/despliegue.md`. Después, borrar esos secretos.
+3. PRs de gobierno `chore/codeowners` por separado (`* @<aprobador>`; la rama existe local en los tres repos, sin subir, y hay que rebasarla sobre `main`). Requiere que el aprobador acepte las invitaciones.
+4. Activar `require_code_owner_review` en el ruleset, ya con CODEOWNERS mergeado. El check `e2e` no parece obligatorio (el PR #1 de `daiku-app` se mergeó con el e2e en rojo): evaluar sumarlo cuando corra en verde.
+5. Variables `VITE_SUPABASE_*` en Vercel.
 6. Preguntar antes de borrar las ramas aparcadas `docs/flujo-de-trabajo`.
 
 `main` está protegido: PR, 1 aprobación, CI verde, historial lineal, solo rebase-merge, sin bypass.
