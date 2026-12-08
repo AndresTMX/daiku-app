@@ -29,6 +29,7 @@ insert into public.role_permissions (role, module, action) values
   ('e2e_viewer', 'clients', 'read')
 on conflict do nothing;
 -- Clientes que dejó una corrida anterior (el borrado en cascada se lleva contactos, domicilios y comentarios).
+delete from public.projects where client_id in (select id from public.clients where name like 'E2E %');
 delete from public.clients where name like 'E2E %';
 -- 120 clientes para recorrer varias páginas del scroll infinito (50 por página) y uno con acentos para la búsqueda.
 insert into public.clients (kind, name)
@@ -38,8 +39,8 @@ insert into public.clients (kind, name) values ('company', 'E2E Ñandú Árbol')
 insert into public.client_contacts (client_id, name, phone, email)
   select id, 'Contacto E2E', '55 7777 1234', 'nandu.contacto@e2e.test' from public.clients where name = 'E2E Ñandú Árbol';
 -- Un domicilio para que el alta de prospecto lo ofrezca como lugar del levantamiento.
-insert into public.client_addresses (client_id, label, street, neighborhood)
-  select id, 'Obra', 'Calle Falsa 123', 'Colonia E2E' from public.clients where name = 'E2E Ñandú Árbol';
+insert into public.client_addresses (client_id, label, street, neighborhood, maps_url)
+  select id, 'Obra', 'Calle Falsa 123', 'Colonia E2E', 'https://maps.app.goo.gl/E2eObra' from public.clients where name = 'E2E Ñandú Árbol';
 SQL
 
 H=(-H "apikey: $SECRET_KEY" -H "Authorization: Bearer $SECRET_KEY" -H 'Content-Type: application/json')
@@ -76,7 +77,7 @@ VITE_PID=$!
 # Al terminar apaga vite y borra los clientes de prueba, para no dejar basura en la BD local.
 cleanup() {
   kill "$VITE_PID" 2>/dev/null || true
-  docker exec supabase_db_daiku-db psql -U postgres -q -c "delete from public.clients where name like 'E2E %'" >/dev/null 2>&1 || true
+  docker exec supabase_db_daiku-db psql -U postgres -q -c "delete from public.projects where client_id in (select id from public.clients where name like 'E2E %'); delete from public.clients where name like 'E2E %'" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 for _ in $(seq 1 60); do curl -s -o /dev/null "http://localhost:$PORT" && break; sleep 0.5; done
