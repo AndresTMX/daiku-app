@@ -1,4 +1,4 @@
-import { parseAddressForm, parseClientForm, parseContactForm } from '../../clients'
+import { parseAddressForm, parseClientForm, parseContactForm } from '../../clients/domain/client'
 import { checkName } from '../../../shared/utils/sanitize'
 
 /** Valores que el selector de opciones usa para «ninguno», «el contacto principal» y «otro». */
