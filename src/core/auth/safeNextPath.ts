@@ -9,6 +9,8 @@ export function safeNextPath(raw: string | null | undefined, fallback = '/'): st
     if (ch === '\\' || code < 0x20 || code === 0x7f) return fallback
   }
   if (raw === '/auth' || raw.startsWith('/auth/')) return fallback
+  // El cambio obligatorio de contraseña tampoco es un destino (evita el bucle con su propio guard).
+  if (raw === '/cambiar-contrasena' || raw.startsWith('/cambiar-contrasena?')) return fallback
   try {
     if (new URL(raw, 'http://app.invalid').origin !== 'http://app.invalid') return fallback
   } catch {
