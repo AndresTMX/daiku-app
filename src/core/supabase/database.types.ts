@@ -433,6 +433,12 @@ isOneToOne: false
 "_is_account_active":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
+"_must_change_password":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
+"_revoke_user_sessions":
+{ Args: { "p_except_session"?: string,"p_user_id": string }; Returns: number
+                           },
 "_roles_of_user":
 { Args: { "p_user_id": string }; Returns: (string)[]
                            },
