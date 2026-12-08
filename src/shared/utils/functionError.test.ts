@@ -11,7 +11,7 @@ describe('parseFunctionError', () => {
 
   it('sin message cae al texto por clave', () => {
     expect(parseFunctionError({ error: 'cannot_suspend_self' }, 400).message).toBe('No puedes suspender tu propia cuenta.')
-    expect(parseFunctionError({ error: 'password_change_not_detected' }, 409).message).toMatch(/cambio de contraseña/)
+    expect(parseFunctionError({ error: 'admin_required' }, 403).message).toMatch(/administrador/)
   })
 
   it('con clave desconocida usa el estado HTTP y, al final, el genérico', () => {

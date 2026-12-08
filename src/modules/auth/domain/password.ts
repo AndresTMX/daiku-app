@@ -15,8 +15,8 @@ export interface PasswordRequirement {
 export function passwordRequirements(password: string): PasswordRequirement[] {
   return [
     { id: 'length', label: `Al menos ${PASSWORD_MIN_LENGTH} caracteres`, met: password.length >= PASSWORD_MIN_LENGTH },
-    { id: 'letter', label: 'Al menos una letra', met: /\p{L}/u.test(password) },
-    { id: 'digit', label: 'Al menos un número', met: /\p{N}/u.test(password) },
+    { id: 'letter', label: 'Al menos una letra (A-Z, sin contar ñ ni acentos)', met: /[A-Za-z]/.test(password) },
+    { id: 'digit', label: 'Al menos un número', met: /[0-9]/.test(password) },
   ]
 }
 

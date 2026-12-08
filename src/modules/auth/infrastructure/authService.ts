@@ -25,28 +25,30 @@ export async function signIn(email: string, password: string): Promise<AuthResul
   return error ? failure(error) : { ok: true }
 }
 
-/** Errores de `updateUser({ password })` → mensaje. `same_password` cubre «distinta de la temporal». */
-const PASSWORD_MESSAGES: Record<string, string> = {
-  same_password: 'La contraseña nueva debe ser distinta de la actual (la temporal).',
-  weak_password: 'La contraseña es demasiado débil o aparece en filtraciones conocidas. Elige otra.',
-  reauthentication_needed: 'Por seguridad, cierra sesión y vuelve a entrar con tu contraseña temporal.',
-}
+export type ChangePasswordResult =
+  | { ok: true }
+  /** `notRequired`: el servidor dice que ya no hay cambio pendiente (409); la UI redirige a inicio. */
+  | { ok: false; message: string; notRequired?: boolean; fields?: Record<string, string> }
 
-/** Paso 1 del cambio obligatorio: fija la contraseña nueva. */
-export async function changePassword(password: string): Promise<AuthResult> {
-  const { error } = await supabase.auth.updateUser({ password })
-  if (!error) return { ok: true }
-  return { ok: false, message: (error.code && (PASSWORD_MESSAGES[error.code] ?? MESSAGES[error.code])) || GENERIC }
-}
+const SAME_PASSWORD = 'La contraseña nueva debe ser distinta de la temporal.'
+const RELOGIN_FAILED = 'Contraseña actualizada, pero no se pudo iniciar la sesión. Inicia sesión con tu contraseña nueva.'
 
 /**
- * Paso 2: el servidor baja la bandera `must_change_password` (solo él puede escribirla; 409 si aún no detecta el
- * cambio) y se refresca la sesión para que el JWT ya no la traiga. Se puede repetir sin volver al paso 1.
+ * Cambio obligatorio: una sola operación en el servidor (valida, cambia y baja la bandera). Al cambiar la contraseña
+ * GoTrue cierra TODAS las sesiones de la cuenta, también la actual, así que no se puede refrescar: se inicia sesión
+ * de nuevo con la contraseña nueva (el correo se lee antes del cambio), lo que además trae un JWT sin la bandera.
  */
-export async function finishPasswordChange(): Promise<AuthResult> {
-  const cleared = await invokeFunction<{ cleared: boolean }>('clearPasswordChangeFlag')
-  if ('error' in cleared) return { ok: false, message: cleared.error.message }
-  const { error } = await supabase.auth.refreshSession()
-  if (error) return failure(error)
+export async function changePassword(password: string): Promise<ChangePasswordResult> {
+  const email = (await supabase.auth.getUser()).data.user?.email
+  const result = await invokeFunction<{ changed: boolean }>('changePassword', { password })
+  if ('error' in result) {
+    const { key, message, fields } = result.error
+    if (key === 'password_change_not_required') return { ok: false, message, notRequired: true }
+    if (key === 'same_password') return { ok: false, message: SAME_PASSWORD, fields: { password: SAME_PASSWORD } }
+    return fields ? { ok: false, message, fields } : { ok: false, message }
+  }
+  if (!email) return { ok: false, message: RELOGIN_FAILED }
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) return { ok: false, message: RELOGIN_FAILED }
   return { ok: true }
 }

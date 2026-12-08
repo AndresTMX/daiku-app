@@ -26,6 +26,11 @@ describe('validateNewPassword', () => {
     expect(validateNewPassword('123456789012345', '123456789012345').ok).toBe(false)
   })
 
+  it('la letra debe ser ASCII: ñ y acentos no cuentan', () => {
+    expect(validateNewPassword('ñúéíóáñúéíóáñ1', 'ñúéíóáñúéíóáñ1').ok).toBe(false)
+    expect(passwordRequirements('ñúéíóáñúéíóáñ1').find((r) => r.id === 'letter')?.met).toBe(false)
+  })
+
   it('rechaza vacía o solo espacios', () => {
     expect(validateNewPassword('            ', '            ')).toMatchObject({ ok: false })
   })

@@ -26,6 +26,6 @@ export function passwordChangePath(next: string): string {
  */
 export function passwordChangeRedirect(claims: PasswordClaims | null | undefined, pathname: string, next: string): string | null {
   if (!mustChangePassword(claims)) return null
-  if (pathname === PASSWORD_CHANGE_PATH) return null
+  if (pathname.replace(/\/+$/, '').toLowerCase() === PASSWORD_CHANGE_PATH) return null
   return passwordChangePath(next)
 }
