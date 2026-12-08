@@ -39,6 +39,13 @@ describe("filterNavigation", () => {
     ]);
   });
 
+  test("projects:read añade Proyectos al grupo Ventas", () => {
+    expect(ids(["clients:read", "projects:read"])).toEqual([
+      ["home", undefined],
+      ["sales", ["clients", "projects"]],
+    ]);
+  });
+
   test("los grupos conservan su orden: Ventas antes que Administración", () => {
     expect(ids(["users:read", "clients:read"]).map(([id]) => id)).toEqual(["home", "sales", "administration"]);
   });

@@ -1,4 +1,4 @@
-import { Label, ListBox, Select, type Key } from '@heroui/react'
+import { FieldError, Label, ListBox, Select, type Key } from '@heroui/react'
 
 export interface Option {
   id: string
@@ -42,6 +42,7 @@ export function OptionSelect({ label, name, options, value, onChange, placeholde
           ))}
         </ListBox>
       </Select.Popover>
+      <FieldError />
     </Select>
   )
 }

@@ -21,7 +21,7 @@ export const injectOptions = { overrideExisting: Boolean(import.meta.hot) }
 export const api = createApi({
   reducerPath: 'api',
   baseQuery: fakeBaseQuery<ApiError>(),
-  tagTypes: ['Permissions', 'Branches', 'Users', 'Clients', 'ClientContacts', 'ContactRelationships', 'ClientAddresses', 'ClientComments', 'CommentCategories'],
+  tagTypes: ['Permissions', 'Branches', 'Users', 'Clients', 'ClientContacts', 'ContactRelationships', 'ClientAddresses', 'ClientComments', 'CommentCategories', 'Projects'],
   refetchOnFocus: true,
   refetchOnReconnect: true,
   endpoints: () => ({}),
