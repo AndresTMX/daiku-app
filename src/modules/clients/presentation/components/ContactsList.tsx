@@ -34,7 +34,11 @@ export function ContactsList({ contacts, relationships, actions }: ContactsListP
               {contact.isPrimary && <Chip color="accent" size="sm" variant="soft">Principal</Chip>}
               {!contact.active && <Chip size="sm" variant="soft">Archivado</Chip>}
             </p>
-            <p className="text-sm text-muted">{[contact.phone, contact.email].filter(Boolean).join(' · ') || 'Sin teléfono ni correo'}</p>
+            <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted">
+              {contact.phone && <span className="whitespace-nowrap tabular-nums">{contact.phone}</span>}
+              {contact.email && <span className="break-all">{contact.email}</span>}
+              {!contact.phone && !contact.email && 'Sin teléfono ni correo'}
+            </p>
             {contact.roles.length > 0 && (
               <p className="flex flex-wrap gap-1">
                 {contact.roles.map((role) => (

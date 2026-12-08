@@ -1,5 +1,5 @@
 import { Button, Chip } from '@heroui/react'
-import { isMapsUrl, type ClientAddress } from '../../domain/client'
+import { formatStreet, isMapsUrl, type ClientAddress } from '../../domain/client'
 
 interface AddressesListProps {
   addresses: ClientAddress[]
@@ -24,7 +24,7 @@ export function AddressesList({ addresses, onEdit, onToggleActive }: AddressesLi
                 {address.label}
                 {!address.active && <Chip size="sm" variant="soft">Archivado</Chip>}
               </p>
-              <p className="text-sm">{address.street}</p>
+              <p className="text-sm">{formatStreet(address)}</p>
               {area && <p className="text-sm text-muted">{area}</p>}
               {address.reference && <p className="text-sm text-muted">Referencia: {address.reference}</p>}
               {/* La BD ya solo acepta enlaces de Google Maps; se vuelve a comprobar antes de pintarlo como <a>. */}

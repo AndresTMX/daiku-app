@@ -1,3 +1,5 @@
+import { checkEmail, checkMultiline, checkName, checkPhone, checkPostalCode, checkStreetNumber, normalizeText } from '../../../shared/utils/sanitize'
+
 export const CLIENT_KINDS = ['individual', 'company', 'developer'] as const
 export type ClientKind = (typeof CLIENT_KINDS)[number]
 
@@ -48,6 +50,9 @@ export interface ClientAddress {
   clientId: string
   label: string
   street: string
+  /** Opcionales: los domicilios anteriores a la separación traen el número dentro de `street`. */
+  exteriorNumber: string | null
+  interiorNumber: string | null
   neighborhood: string | null
   city: string | null
   state: string | null
@@ -125,20 +130,23 @@ export function parseClientTab(value: string | null): ClientTab {
   return (CLIENT_TABS as readonly string[]).includes(value ?? '') ? (value as ClientTab) : 'contacts'
 }
 
-const clean = (value: string) => value.trim()
-const orNull = (value: string) => clean(value) || null
+const orNull = (value: string) => value || null
 
 export type FormResult<TValue, TField extends string> =
   | { ok: true; value: TValue }
   | { ok: false; errors: Partial<Record<TField, string>> }
 
+/** Longitudes máximas; la BD las repite con CHECK. */
+export const LIMITS = { name: 120, label: 40, street: 120, area: 80, reference: 500, comment: 2000 } as const
+
 export function parseClientForm(input: { kind: string; name: string }): FormResult<{ kind: ClientKind; name: string }, 'kind' | 'name'> {
   const errors: Partial<Record<'kind' | 'name', string>> = {}
-  const name = clean(input.name)
-  if (!name) errors.name = 'Escribe el nombre del cliente.'
+  const name = checkName(input.name, { what: 'el nombre', max: LIMITS.name })
+  if (!name.ok) errors.name = name.error
+  else if (!name.value) errors.name = 'Escribe el nombre del cliente.'
   if (!isClientKind(input.kind)) errors.kind = 'Elige el tipo de cliente.'
-  if (Object.keys(errors).length > 0 || !isClientKind(input.kind)) return { ok: false, errors }
-  return { ok: true, value: { kind: input.kind, name } }
+  if (Object.keys(errors).length > 0 || !name.ok || !isClientKind(input.kind)) return { ok: false, errors }
+  return { ok: true, value: { kind: input.kind, name: name.value } }
 }
 
 export interface ContactInput {
@@ -149,8 +157,6 @@ export interface ContactInput {
   relationship: string | null
   isPrimary: boolean
 }
-
-const EMAIL = /^[^@\s]+@[^@\s]+$/
 
 /**
  * Misma regla que el CHECK de `client_addresses.maps_url`: solo https a Google Maps, sin espacios. Se valida aquí para
@@ -167,21 +173,24 @@ export function parseContactForm(input: {
   roles: string[]
   relationship: string
   isPrimary: boolean
-}): FormResult<ContactInput, 'name' | 'email'> {
-  const errors: Partial<Record<'name' | 'email', string>> = {}
-  const name = clean(input.name)
-  const email = orNull(input.email)
-  if (!name) errors.name = 'Escribe el nombre del contacto.'
-  if (email && !EMAIL.test(email)) errors.email = 'Correo no válido.'
-  if (Object.keys(errors).length > 0) return { ok: false, errors }
+}): FormResult<ContactInput, 'name' | 'phone' | 'email'> {
+  const errors: Partial<Record<'name' | 'phone' | 'email', string>> = {}
+  const name = checkName(input.name, { what: 'el nombre', max: LIMITS.name })
+  const phone = checkPhone(input.phone)
+  const email = checkEmail(input.email)
+  if (!name.ok) errors.name = name.error
+  else if (!name.value) errors.name = 'Escribe el nombre del contacto.'
+  if (!phone.ok) errors.phone = phone.error
+  if (!email.ok) errors.email = email.error
+  if (Object.keys(errors).length > 0 || !name.ok || !phone.ok || !email.ok) return { ok: false, errors }
   return {
     ok: true,
     value: {
-      name,
-      phone: orNull(input.phone),
-      email,
+      name: name.value,
+      phone: orNull(phone.value),
+      email: orNull(email.value),
       roles: input.roles.filter(isContactRole),
-      relationship: orNull(input.relationship),
+      relationship: orNull(normalizeText(input.relationship)),
       isPrimary: input.isPrimary,
     },
   }
@@ -190,6 +199,8 @@ export function parseContactForm(input: {
 export interface AddressInput {
   label: string
   street: string
+  exteriorNumber: string | null
+  interiorNumber: string | null
   neighborhood: string | null
   city: string | null
   state: string | null
@@ -198,42 +209,63 @@ export interface AddressInput {
   mapsUrl: string | null
 }
 
-export function parseAddressForm(input: {
-  label: string
-  street: string
-  neighborhood: string
-  city: string
-  state: string
-  postalCode: string
-  reference: string
-  mapsUrl: string
-}): FormResult<AddressInput, 'street' | 'mapsUrl'> {
-  const errors: Partial<Record<'street' | 'mapsUrl', string>> = {}
-  const street = clean(input.street)
-  const mapsUrl = orNull(input.mapsUrl)
-  if (!street) errors.street = 'Escribe la calle y el número.'
+export type AddressField = 'label' | 'street' | 'exteriorNumber' | 'interiorNumber' | 'neighborhood' | 'city' | 'state' | 'postalCode' | 'reference' | 'mapsUrl'
+
+export function parseAddressForm(input: Record<AddressField, string>): FormResult<AddressInput, AddressField> {
+  const errors: Partial<Record<AddressField, string>> = {}
+  const text = (field: AddressField, what: string, max: number) => {
+    const result = checkName(input[field], { what, max })
+    if (!result.ok) errors[field] = result.error
+    return result.ok ? result.value : ''
+  }
+  const label = text('label', 'la etiqueta', LIMITS.label)
+  const street = text('street', 'la calle', LIMITS.street)
+  const neighborhood = text('neighborhood', 'la colonia', LIMITS.area)
+  const city = text('city', 'la ciudad', LIMITS.area)
+  const state = text('state', 'el estado', LIMITS.area)
+  if (!street && !errors.street) errors.street = 'Escribe la calle.'
+
+  const exterior = checkStreetNumber(input.exteriorNumber)
+  const interior = checkStreetNumber(input.interiorNumber)
+  const postal = checkPostalCode(input.postalCode)
+  const reference = checkMultiline(input.reference, { what: 'la referencia', max: LIMITS.reference })
+  if (!exterior.ok) errors.exteriorNumber = exterior.error
+  if (!interior.ok) errors.interiorNumber = interior.error
+  if (!postal.ok) errors.postalCode = postal.error
+  if (!reference.ok) errors.reference = reference.error
+
+  const mapsUrl = input.mapsUrl.trim()
   if (mapsUrl && !isMapsUrl(mapsUrl)) errors.mapsUrl = 'Pega un enlace de Google Maps (https://maps.app.goo.gl/… o https://www.google.com/maps/…).'
-  if (Object.keys(errors).length > 0) return { ok: false, errors }
+  if (Object.keys(errors).length > 0 || !exterior.ok || !interior.ok || !postal.ok || !reference.ok) return { ok: false, errors }
   return {
     ok: true,
     value: {
-      label: clean(input.label) || 'Principal',
+      label: label || 'Principal',
       street,
-      neighborhood: orNull(input.neighborhood),
-      city: orNull(input.city),
-      state: orNull(input.state),
-      postalCode: orNull(input.postalCode),
-      reference: orNull(input.reference),
-      mapsUrl,
+      exteriorNumber: orNull(exterior.value),
+      interiorNumber: orNull(interior.value),
+      neighborhood: orNull(neighborhood),
+      city: orNull(city),
+      state: orNull(state),
+      postalCode: orNull(postal.value),
+      reference: orNull(reference.value),
+      mapsUrl: orNull(mapsUrl),
     },
   }
 }
 
 export function parseCommentForm(input: { category: string; body: string }): FormResult<{ category: string; body: string }, 'category' | 'body'> {
   const errors: Partial<Record<'category' | 'body', string>> = {}
-  const body = clean(input.body)
+  const body = checkMultiline(input.body, { what: 'el comentario', max: LIMITS.comment })
   if (!input.category) errors.category = 'Elige una categoría.'
-  if (!body) errors.body = 'Escribe el comentario.'
-  if (Object.keys(errors).length > 0) return { ok: false, errors }
-  return { ok: true, value: { category: input.category, body } }
+  if (!body.ok) errors.body = body.error
+  else if (!body.value) errors.body = 'Escribe el comentario.'
+  if (Object.keys(errors).length > 0 || !body.ok) return { ok: false, errors }
+  return { ok: true, value: { category: input.category, body: body.value } }
+}
+
+/** «Calle 123, Int. 4»; los domicilios anteriores a la separación ya traen el número dentro de `street`. */
+export function formatStreet(address: Pick<ClientAddress, 'street' | 'exteriorNumber' | 'interiorNumber'>): string {
+  const base = [address.street, address.exteriorNumber].filter(Boolean).join(' ')
+  return address.interiorNumber ? `${base}, Int. ${address.interiorNumber}` : base
 }

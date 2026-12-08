@@ -1,8 +1,8 @@
-import { Description, Drawer, FieldError, Form, Input, Label, TextField } from '@heroui/react'
+import { Description, Drawer, FieldError, Form, Input, Label, TextArea, TextField } from '@heroui/react'
 import { useState, type SyntheticEvent } from 'react'
 import { FormMessage } from '../../../../shared/components/FormMessage'
 import { useAddAddressMutation, useUpdateAddressMutation } from '../../application/clientsAPI'
-import { parseAddressForm, type ClientAddress } from '../../domain/client'
+import { LIMITS, parseAddressForm, type AddressField, type ClientAddress } from '../../domain/client'
 import { DrawerFormActions } from '../components/DrawerFormActions'
 
 interface AddressFormProps {
@@ -13,27 +13,19 @@ interface AddressFormProps {
   onCancel: () => void
 }
 
+const FIELDS: AddressField[] = ['label', 'street', 'exteriorNumber', 'interiorNumber', 'neighborhood', 'city', 'state', 'postalCode', 'reference', 'mapsUrl']
+
 export function AddressForm({ clientId, address, onSaved, onCancel }: AddressFormProps) {
   const [addAddress, addState] = useAddAddressMutation()
   const [updateAddress, updateState] = useUpdateAddressMutation()
   const isLoading = addState.isLoading || updateState.isLoading
-  const [fieldErrors, setFieldErrors] = useState<{ street?: string; mapsUrl?: string }>({})
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<AddressField, string>>>({})
   const [error, setError] = useState<string | null>(null)
 
   const onSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const text = (name: string) => String(form.get(name) ?? '')
-    const parsed = parseAddressForm({
-      label: text('label'),
-      street: text('street'),
-      neighborhood: text('neighborhood'),
-      city: text('city'),
-      state: text('state'),
-      postalCode: text('postalCode'),
-      reference: text('reference'),
-      mapsUrl: text('mapsUrl'),
-    })
+    const parsed = parseAddressForm(Object.fromEntries(FIELDS.map((name) => [name, String(form.get(name) ?? '')])) as Record<AddressField, string>)
     if (!parsed.ok) {
       setFieldErrors(parsed.errors)
       return
@@ -50,36 +42,54 @@ export function AddressForm({ clientId, address, onSaved, onCancel }: AddressFor
   return (
     <Form className="mt-4 flex min-h-0 flex-1 flex-col" validationErrors={fieldErrors} onSubmit={onSubmit}>
       <Drawer.Body className="flex flex-col gap-4">
-        <TextField defaultValue={address?.label} name="label">
+        <TextField defaultValue={address?.label} maxLength={LIMITS.label} name="label">
           <Label>Etiqueta</Label>
           <Input placeholder="Principal, Obra, Oficina…" />
+          <FieldError />
         </TextField>
-        <TextField isRequired autoFocus defaultValue={address?.street} name="street">
-          <Label>Calle y número</Label>
+        <TextField isRequired autoFocus defaultValue={address?.street} maxLength={LIMITS.street} name="street">
+          <Label>Calle</Label>
           <Input />
           <FieldError />
         </TextField>
-        <TextField defaultValue={address?.neighborhood ?? ''} name="neighborhood">
-          <Label>Colonia</Label>
-          <Input />
-        </TextField>
         <div className="grid grid-cols-2 gap-4">
-          <TextField defaultValue={address?.city ?? ''} name="city">
-            <Label>Ciudad</Label>
-            <Input />
+          <TextField defaultValue={address?.exteriorNumber ?? ''} maxLength={20} name="exteriorNumber">
+            <Label>Núm. exterior</Label>
+            <Input placeholder="123 o S/N" />
+            <FieldError />
           </TextField>
-          <TextField defaultValue={address?.state ?? ''} name="state">
-            <Label>Estado</Label>
+          <TextField defaultValue={address?.interiorNumber ?? ''} maxLength={20} name="interiorNumber">
+            <Label>Núm. interior</Label>
             <Input />
+            <FieldError />
           </TextField>
         </div>
-        <TextField defaultValue={address?.postalCode ?? ''} name="postalCode">
-          <Label>Código postal</Label>
-          <Input inputMode="numeric" />
+        <TextField defaultValue={address?.neighborhood ?? ''} maxLength={LIMITS.area} name="neighborhood">
+          <Label>Colonia</Label>
+          <Input />
+          <FieldError />
         </TextField>
-        <TextField defaultValue={address?.reference ?? ''} name="reference">
+        <div className="grid grid-cols-2 gap-4">
+          <TextField defaultValue={address?.city ?? ''} maxLength={LIMITS.area} name="city">
+            <Label>Ciudad</Label>
+            <Input />
+            <FieldError />
+          </TextField>
+          <TextField defaultValue={address?.state ?? ''} maxLength={LIMITS.area} name="state">
+            <Label>Estado</Label>
+            <Input />
+            <FieldError />
+          </TextField>
+        </div>
+        <TextField defaultValue={address?.postalCode ?? ''} maxLength={5} name="postalCode">
+          <Label>Código postal</Label>
+          <Input autoComplete="postal-code" className="tabular-nums" inputMode="numeric" placeholder="5 dígitos" />
+          <FieldError />
+        </TextField>
+        <TextField defaultValue={address?.reference ?? ''} maxLength={LIMITS.reference} name="reference">
           <Label>Referencias</Label>
-          <Input placeholder="Nivel, acceso, horario permitido…" />
+          <TextArea className="min-h-20" placeholder="Nivel, acceso, horario permitido…" />
+          <FieldError />
         </TextField>
         <TextField defaultValue={address?.mapsUrl ?? ''} name="mapsUrl">
           <Label>Ubicación en Google Maps</Label>
