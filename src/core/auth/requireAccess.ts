@@ -2,6 +2,7 @@ import { redirect, type LoaderFunction } from 'react-router'
 import { supabase } from '../supabase/client'
 import { isAllowed, type Access } from './access'
 import { loadPermissions } from './loadPermissions'
+import { passwordChangeRedirect } from './passwordChange'
 
 /** URL del login con el destino original, para volver tras autenticarse. */
 export function loginPath(next: string): string {
@@ -17,11 +18,19 @@ export function requireAccess(access: Access): LoaderFunction {
   return async ({ request }) => {
     if (access === 'public') return null
 
+    const url = new URL(request.url)
     const { data } = await supabase.auth.getClaims()
     if (!data?.claims) {
-      const url = new URL(request.url)
       throw redirect(loginPath(url.pathname + url.search))
     }
+
+    // Cambio de contraseña obligatorio: va aquí, en el guard de TODA ruta no pública, porque es el único punto
+    // por el que pasa cualquier navegación (layout y pantallas hijas). Va antes de los permisos para no cargarlos
+    // en falso y es fail-closed: sin claims ya se fue al login, y solo `must_change_password === true` desvía.
+    // La pantalla de cambio queda exenta por su ruta (ver `passwordChangeRedirect`), así que no hay bucle.
+    const target = passwordChangeRedirect(data.claims, url.pathname, url.pathname + url.search)
+    if (target) throw redirect(target)
+
     if (access === 'authenticated') return null
 
     const granted = await loadPermissions()
