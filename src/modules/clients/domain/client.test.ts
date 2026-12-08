@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   clientsListPath,
+  formatStreet,
   isMapsUrl,
   parseAddressForm,
   parseClientForm,
@@ -23,9 +24,9 @@ describe('parseClientForm', () => {
 describe('parseContactForm', () => {
   const base = { name: 'Ana', phone: '', email: '', roles: [], relationship: '', isPrimary: false }
   it('vacíos pasan a null y los roles desconocidos se descartan', () => {
-    expect(parseContactForm({ ...base, phone: ' 555 ', roles: ['pays', 'boss'] })).toEqual({
+    expect(parseContactForm({ ...base, phone: ' (55) 1234-5678 ', roles: ['pays', 'boss'] })).toEqual({
       ok: true,
-      value: { name: 'Ana', phone: '555', email: null, roles: ['pays'], relationship: null, isPrimary: false },
+      value: { name: 'Ana', phone: '55 1234 5678', email: null, roles: ['pays'], relationship: null, isPrimary: false },
     })
   })
   it('la relación con el cliente pasa tal cual y vacía es null', () => {
@@ -66,10 +67,18 @@ describe('isMapsUrl', () => {
 })
 
 describe('parseAddressForm', () => {
-  const base = { label: '', street: 'Calle 1', neighborhood: '', city: '', state: '', postalCode: '', reference: '', mapsUrl: '' }
+  const base = { label: '', street: 'Calle 1', exteriorNumber: '', interiorNumber: '', neighborhood: '', city: '', state: '', postalCode: '', reference: '', mapsUrl: '' }
   it('la etiqueta vacía pasa a «Principal» y los campos vacíos a null', () => {
     const r = parseAddressForm(base)
     expect(r.ok && r.value).toMatchObject({ label: 'Principal', street: 'Calle 1', city: null, mapsUrl: null })
+  })
+  it('recorta los números y los vacíos pasan a null', () => {
+    const r = parseAddressForm({ ...base, exteriorNumber: ' 12-B ', interiorNumber: '  ' })
+    expect(r.ok && r.value).toMatchObject({ exteriorNumber: '12-B', interiorNumber: null })
+  })
+  it('formatStreet une calle, exterior e interior', () => {
+    expect(formatStreet({ street: 'Calle 1', exteriorNumber: '12', interiorNumber: 'B' })).toBe('Calle 1 12, Int. B')
+    expect(formatStreet({ street: 'Calle 1 12', exteriorNumber: null, interiorNumber: null })).toBe('Calle 1 12')
   })
   it('exige calle', () => {
     expect(parseAddressForm({ ...base, street: '  ' })).toEqual({ ok: false, errors: { street: expect.any(String) } })
@@ -134,5 +143,28 @@ describe('clientsListPath', () => {
     expect(clientsListPath({ list: 5 })).toBe('/ventas/clientes')
     expect(clientsListPath({ list: 'https://evil.test' })).toBe('/ventas/clientes')
     expect(clientsListPath('?q=x')).toBe('/ventas/clientes')
+  })
+})
+
+describe('saneamiento en los parsers', () => {
+  it('el correo se guarda en minúsculas y el teléfono con formato único', () => {
+    const r = parseContactForm({ name: '  Ana   Pérez ', phone: '5512345678', email: ' ANA@Example.COM ', roles: [], relationship: '', isPrimary: false })
+    expect(r.ok && r.value).toMatchObject({ name: 'Ana Pérez', phone: '55 1234 5678', email: 'ana@example.com' })
+  })
+  it('un teléfono con letras o un nombre con símbolos se rechazan con su campo', () => {
+    const r = parseContactForm({ name: '<b>Ana</b>', phone: '55 abcd', email: 'ana@', roles: [], relationship: '', isPrimary: false })
+    expect(r).toEqual({ ok: false, errors: { name: expect.any(String), phone: expect.any(String), email: expect.any(String) } })
+  })
+  it('el nombre del cliente se normaliza pero no se pasa a minúsculas', () => {
+    const r = parseClientForm({ kind: 'company', name: '  Clínica   Dental  S.A. de C.V. ' })
+    expect(r.ok && r.value.name).toBe('Clínica Dental S.A. de C.V.')
+    expect(parseClientForm({ kind: 'company', name: 'x'.repeat(121) }).ok).toBe(false)
+  })
+  it('el domicilio valida código postal, números y referencias', () => {
+    const base = { label: '', street: 'Calle 1', exteriorNumber: '', interiorNumber: '', neighborhood: '', city: '', state: '', postalCode: '', reference: '', mapsUrl: '' }
+    expect(parseAddressForm({ ...base, postalCode: '123' })).toEqual({ ok: false, errors: { postalCode: expect.any(String) } })
+    expect(parseAddressForm({ ...base, exteriorNumber: '1;2' })).toEqual({ ok: false, errors: { exteriorNumber: expect.any(String) } })
+    const r = parseAddressForm({ ...base, reference: ' Portón negro \n\n\n\n junto a la farmacia ' })
+    expect(r.ok && r.value.reference).toBe('Portón negro\n\njunto a la farmacia')
   })
 })

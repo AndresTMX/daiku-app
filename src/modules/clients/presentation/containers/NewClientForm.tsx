@@ -2,7 +2,7 @@ import { Drawer, FieldError, Form, Input, Label, ListBox, Select, TextField, typ
 import { useState, type SyntheticEvent } from 'react'
 import { FormMessage } from '../../../../shared/components/FormMessage'
 import { useCreateClientMutation } from '../../application/clientsAPI'
-import { CLIENT_KINDS, CLIENT_KIND_LABELS, parseClientForm } from '../../domain/client'
+import { CLIENT_KINDS, CLIENT_KIND_LABELS, LIMITS, parseClientForm } from '../../domain/client'
 import { DrawerFormActions } from '../components/DrawerFormActions'
 
 interface NewClientFormProps {
@@ -35,7 +35,7 @@ export function NewClientForm({ onSaved, onCancel }: NewClientFormProps) {
   return (
     <Form className="mt-4 flex min-h-0 flex-1 flex-col" validationErrors={fieldErrors} onSubmit={onSubmit}>
       <Drawer.Body className="flex flex-col gap-4">
-        <TextField isRequired autoFocus name="name">
+        <TextField isRequired autoFocus maxLength={LIMITS.name} name="name">
           <Label>Nombre o razón social</Label>
           <Input />
           <FieldError />

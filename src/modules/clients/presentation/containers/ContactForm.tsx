@@ -2,7 +2,7 @@ import { Checkbox, CheckboxGroup, Drawer, FieldError, Form, Input, Label, ListBo
 import { useState, type SyntheticEvent } from 'react'
 import { FormMessage } from '../../../../shared/components/FormMessage'
 import { useAddContactMutation, useContactRelationshipsQuery, useUpdateContactMutation } from '../../application/clientsAPI'
-import { CONTACT_ROLES, CONTACT_ROLE_LABELS, parseContactForm, type ClientContact } from '../../domain/client'
+import { CONTACT_ROLES, CONTACT_ROLE_LABELS, LIMITS, parseContactForm, type ClientContact } from '../../domain/client'
 import { DrawerFormActions } from '../components/DrawerFormActions'
 
 /** Clave de «Sin especificar»: un Select no admite una opción vacía, así que se usa una clave propia. */
@@ -24,7 +24,7 @@ export function ContactForm({ clientId, contact, onSaved, onCancel }: ContactFor
   const [relationship, setRelationship] = useState<Key | null>(contact?.relationship ?? NO_RELATIONSHIP)
   const [roles, setRoles] = useState<string[]>(contact?.roles ?? [])
   const [isPrimary, setIsPrimary] = useState(false)
-  const [fieldErrors, setFieldErrors] = useState<{ name?: string; email?: string }>({})
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; phone?: string; email?: string }>({})
   const [error, setError] = useState<string | null>(null)
 
   const onSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
@@ -54,18 +54,19 @@ export function ContactForm({ clientId, contact, onSaved, onCancel }: ContactFor
   return (
     <Form className="mt-4 flex min-h-0 flex-1 flex-col" validationErrors={fieldErrors} onSubmit={onSubmit}>
       <Drawer.Body className="flex flex-col gap-4">
-        <TextField isRequired autoFocus defaultValue={contact?.name} name="name">
+        <TextField isRequired autoFocus defaultValue={contact?.name} maxLength={LIMITS.name} name="name">
           <Label>Nombre</Label>
           <Input />
           <FieldError />
         </TextField>
-        <TextField defaultValue={contact?.phone ?? ''} name="phone" type="tel">
+        <TextField defaultValue={contact?.phone ?? ''} maxLength={20} name="phone" type="tel">
           <Label>Teléfono</Label>
-          <Input />
+          <Input autoComplete="tel" className="tabular-nums" inputMode="tel" placeholder="55 1234 5678" />
+          <FieldError />
         </TextField>
-        <TextField defaultValue={contact?.email ?? ''} name="email">
+        <TextField defaultValue={contact?.email ?? ''} maxLength={254} name="email">
           <Label>Correo</Label>
-          <Input />
+          <Input autoCapitalize="none" autoComplete="email" inputMode="email" placeholder="nombre@dominio.com" spellCheck={false} />
           <FieldError />
         </TextField>
         <Select name="relationship" value={relationship} onChange={setRelationship}>

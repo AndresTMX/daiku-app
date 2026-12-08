@@ -30,7 +30,7 @@ const fail = (error: PostgrestError): { error: ApiError } => ({
 
 const CLIENT_COLUMNS = 'id, kind, name, active, created_at'
 const CONTACT_COLUMNS = 'id, client_id, name, phone, email, roles, relationship, is_primary, active'
-const ADDRESS_COLUMNS = 'id, client_id, label, street, neighborhood, city, state, postal_code, reference, maps_url, active'
+const ADDRESS_COLUMNS = 'id, client_id, label, street, exterior_number, interior_number, neighborhood, city, state, postal_code, reference, maps_url, active'
 
 interface ClientRow {
   id: string
@@ -184,6 +184,8 @@ export async function listAddresses(clientId: string): Promise<Result<ClientAddr
       clientId: row.client_id,
       label: row.label,
       street: row.street,
+      exteriorNumber: row.exterior_number,
+      interiorNumber: row.interior_number,
       neighborhood: row.neighborhood,
       city: row.city,
       state: row.state,
@@ -202,6 +204,8 @@ export async function updateAddress(addressId: string, input: AddressInput): Pro
     .update({
       label: input.label,
       street: input.street,
+      exterior_number: input.exteriorNumber,
+      interior_number: input.interiorNumber,
       neighborhood: input.neighborhood,
       city: input.city,
       state: input.state,
@@ -220,6 +224,8 @@ export async function addAddress(clientId: string, input: AddressInput): Promise
   const { data, error } = await supabase.rpc('add_client_address', {
     p_client: clientId,
     p_street: input.street,
+    p_exterior_number: input.exteriorNumber ?? undefined,
+    p_interior_number: input.interiorNumber ?? undefined,
     p_label: input.label,
     p_neighborhood: input.neighborhood ?? undefined,
     p_city: input.city ?? undefined,
