@@ -12,10 +12,11 @@ Frontend de Daiku. Repo hermano de `daiku-db` (migraciones) y `daiku-functions` 
 - `/home/andres/daiku-app`
 - `src/core/`: `supabase/` (cliente y tipos generados), `auth/` (sesión, guards, permisos), `store/` (RTK).
 - `src/app/`: router, layouts con menú, `navigation.ts` y `routeAccess.ts` (el acceso de cada pantalla vive en un solo lugar).
-- `src/modules/<módulo>/`: ver "Arquitectura". Hoy: `auth` (login), `branches` (sucursales), `clients` (clientes), `users` (directorio de usuarios), `dashboard` (inicio, vista previa) y `prospects` (alta de prospectos, aún sin persistir).
+- `src/modules/<módulo>/`: ver "Arquitectura". Hoy: `auth` (login y `/cambiar-contrasena`), `branches`, `clients`, `projects` (listado con scroll infinito, orden por actualización o próxima visita, filtro por etapa y «sin movimiento», color por estatus; página de proyecto con pestañas Resumen, Levantamientos, Eventos, Cotización, Archivos e Historial), `prospects` (el alta persiste con `create_prospect` y redirige al proyecto), `roles` (solo lectura), `users` (directorio, alta, restablecer y suspender vía Edge Functions) y `dashboard` (tarjeta «Proyectos» real; indicadores, estatus y agenda son ejemplos). Eventos, Cotización y Archivos son vistas conceptuales (`*Preview`), sin datos reales; el inventario de Levantamientos también.
 - **Dónde nos quedamos y qué falta (los tres repos): `docs/estado.md`. Léelo al empezar una sesión y actualízalo al cerrarla.**
 - `src/shared/`: iconos y piezas comunes. `scripts/sync-db.sh`: regenera tipos y permisos desde `daiku-db`.
-- `e2e/`: Playwright contra el stack local (no corre en la CI).
+- `e2e/`: Playwright contra el stack local de `daiku-db` (en la CI corre el job `e2e`).
+- `vercel.json`: reescritura de toda ruta a `/index.html` (SPA).
 
 ## Comandos
 - `pnpm dev` | `pnpm build` (tsc + vite) | `pnpm lint` | `pnpm test`.
@@ -47,12 +48,15 @@ src/modules/<módulo>/
 - Toda ruta se declara con `accessRoute(access, …)`; sin `access` no compila. Un 403 se muestra dentro del layout, no como redirección.
 - El menú y los guards leen `my_permissions()`; la barrera real es `check_permission` en la BD.
 - Todo `next` de redirección pasa por `safeNextPath`. Los nombres de módulo y acción salen de `permissions.ts` (generado, no se edita).
-- Sin hacer todavía: aceptar invitación y recuperar contraseña (esperan a `inviteUser` y al SMTP de producción).
+- Las cuentas las crea un admin con contraseña temporal (Edge Function `createUser`); no hay invitación por correo. Con `must_change_password` la app redirige a `/cambiar-contrasena` (`core/auth/passwordChange.ts`) y la BD niega todo hasta que se cambie (`changePassword`). GoTrue cierra todas las sesiones al cambiar la contraseña, así que la app vuelve a iniciar sesión con la nueva.
+- Sin hacer todavía: recuperar contraseña por correo (espera al SMTP de producción).
 
 ## Flujo
 1. Rama desde `main`, cambio + prueba.
 2. `pnpm lint && pnpm build && pnpm test` en local.
-3. PR a `main`. Merge solo con CI verde (check `app`) y 1 aprobación de otra persona.
+3. PR a `main`. Merge solo con CI verde (check `app`) y 1 aprobación de otra persona. El job `e2e` es un check aparte (aún no requerido en el ruleset): levanta `daiku-db` en el runner con la variable de repositorio `DB_REF` (por defecto `main`; mientras el PR de la BD no esté mergeado, apúntala a su rama `mvp-v0.1`).
+4. Rama de trabajo actual: `mvp-v0.1` (en los tres repos). Orden de merge: `daiku-db`, `daiku-functions`, `daiku-app`.
+5. Despliegue en Vercel (SPA): variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` (solo la publishable key). En vitest esas variables se definen con valores de prueba en `vite.config.ts`.
 
 ## Reglas
 - Solo valores públicos en `VITE_*` (publishable key); la secret key nunca va aquí.
@@ -65,4 +69,8 @@ src/modules/<módulo>/
 - Todo `api.injectEndpoints` lleva `...injectOptions` (de `core/store/api`): con HMR, RTK ignora un endpoint que ya existe con el mismo nombre y, si cambió de `query` a `infiniteQuery`, la pantalla falla con «use…Query is not a function» hasta recargar. Si aun así aparece ese error, recarga la página (F5).
 - `modules/<módulo>/router.tsx` importa `routeAccess` de `app/` (módulo → app): compromiso para que router y menú compartan una sola fuente de acceso. Si crece, `routeAccess` pasa a `core/auth`.
 - `useCan` solo decide qué mostrar; un UPDATE sin permiso en RLS no falla, afecta 0 filas (por eso se pide la fila de vuelta).
+- Un `<dt class="sr-only">` (absolute) sin ancestro `relative` hace crecer el documento: el `main` del layout es `relative`; en componentes nuevos verifica que el contenedor lo sea.
+- Los barrels (`index.ts`) de un módulo arrastran el cliente de Supabase al código de dominio: dentro de otro módulo, importa los tipos y reglas puras desde `domain/`.
+- Un `Set` no es serializable en el store de Redux: usa arreglos u objetos.
+- Un Vite suelto en el puerto 5173 bloquea el e2e (`e2e/run.sh` usa `--strictPort`): ciérralo antes de `pnpm e2e`.
 - Node local 22.13: algunos paquetes piden ≥22.22 (por eso `happy-dom` y no `jsdom`).
